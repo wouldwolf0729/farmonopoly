@@ -188,6 +188,19 @@
     border-radius:8px;padding:2px 10px;font-size:.85rem;margin-right:8px}
   @media (prefers-color-scheme: dark){.step-tag{color:#0e1c0b}}
   .seat-empty{opacity:.55}
+  .notice{background:var(--green-soft);color:var(--green-d);border:1px solid var(--line);
+    border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:700}
+  .confirm-overlay{position:fixed;inset:0;z-index:200;background:rgba(10,25,10,.55);
+    display:flex;align-items:center;justify-content:center;padding:18px;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  .confirm-overlay[hidden]{display:none!important}
+  .confirm-box{background:var(--panel);color:var(--ink);border:1px solid var(--line);
+    border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:420px;width:100%;
+    padding:22px}
+  .confirm-box h2{font-size:1.3rem;margin-bottom:10px}
+  .confirm-box p{line-height:1.7;margin:0 0 18px;color:var(--muted)}
+  .confirm-actions{display:flex;gap:10px;flex-wrap:wrap}
+  .confirm-actions .btn{flex:1 1 140px}
   @media (prefers-reduced-motion: no-preference){
     .board,.mission,.farmer-btn{transition:transform .12s ease,border-color .12s ease}
   }
@@ -195,6 +208,16 @@
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<div class="confirm-overlay" id="confirmOverlay" hidden>
+  <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+    <h2 id="confirmTitle">確定嗎？</h2>
+    <p id="confirmText"></p>
+    <div class="confirm-actions">
+      <button type="button" class="btn" id="confirmCancel" onclick="uiConfirmCancel()">取消，留在對局</button>
+      <button type="button" class="btn danger" id="confirmOk" onclick="uiConfirmOk()">確定</button>
+    </div>
+  </div>
+</div>
 <script>
 "use strict";
 /* ================= 基本資料 ================= */
@@ -255,7 +278,7 @@ var client = {
   myName: "", code: "", peer: null, hostConn: null,
   conns: {},             /* host: seatId -> conn */
   mySeatId: null, view: null, error: "", joining: false,
-  selectedFarmer: null
+  selectedFarmer: null, homePlayerCount: 4
 };
 var host = null;         /* 房主權威狀態（solo 時同樣使用） */
 var botTimer = null, countdownTimer = null, revealTimer = null;
@@ -669,6 +692,8 @@ function hostAbortToLobby(){
   });
   G.phase = "lobby"; G.boards = []; G.missionsOpen = []; G.deck = []; G.bag = [];
   G.turnSeatId = null; G.winners = []; G.round = 0;
+  G.startIdx = 0; G.placeSeq = 0; G.harvestQueue = []; G.harvestIdx = 0;
+  G.passStreak = 0; client.selectedFarmer = null;
   log(G, "房主中止對局，回到準備室。");
   broadcast();
 }
@@ -755,7 +780,7 @@ function viewFor(seatId){
   var revealed = G.phase !== "place" && G.phase !== "lobby";
   return {
     phase: G.phase, settings: G.settings, round: G.round,
-    startSeatId: G.players.length ? G.players[G.startIdx].seatId : null,
+    startSeatId: (G.players[G.startIdx] || G.players[0] || {}).seatId || null,
     turnSeatId: G.turnSeatId, passStreak: G.passStreak,
     countdown: G.countdown, winners: G.winners,
     bagCount: G.bag.length, deckCount: G.deck.length,
@@ -866,6 +891,7 @@ function sendReady(ready){
   }
 }
 function leaveRoom(){
+  closeConfirm();
   if(client.mode === "guest" && client.hostConn && client.hostConn.open){
     try{ client.hostConn.send({t:"leave"}); }catch(e){}
   }
@@ -879,14 +905,16 @@ function leaveRoom(){
   client.code = ""; client.error = ""; client.selectedFarmer = null;
   render();
 }
-function quickSolo(name){
+function quickSolo(name, playerCount){
+  var pc = Math.max(2, Math.min(6, playerCount|0 || 4));
   client.mode = "solo"; client.myName = name; client.code = ""; client.error = "";
-  host = newHostState({playerCount:4, botCount:3});
+  client.homePlayerCount = pc; client.selectedFarmer = null;
+  host = newHostState({playerCount:pc, botCount:pc-1});
   var me = makePlayer("s1", name, false);
   me.ready = true;
   host.players.push(me);
   client.mySeatId = "s1";
-  log(host, "快速單人測試：你＋3 位機器人。");
+  log(host, "快速單人測試：你＋"+(pc-1)+" 位機器人（共 "+pc+" 人）。");
   startGame();
 }
 
@@ -949,6 +977,7 @@ function rulesHtml(){
 }
 function renderHome(){
   var name = esc(client.myName || "");
+  var homePc = Math.max(2, Math.min(6, client.homePlayerCount|0 || 4));
   app.innerHTML =
   '<div class="banner"><div class="banner-text"><h1>小農巴菲特</h1>'+
   '<p>藏好果農數字、搶先採水果、兌換任務卡，有人達 8 分後於該回合結束結算。2～6 人多人連線，朋友不用帳號，輸入房間碼就能加入。</p></div>'+
@@ -960,11 +989,11 @@ function renderHome(){
     '<input type="text" id="hostNameInput" maxlength="12" placeholder="例如：阿銘" value="'+name+'">'+
     '<label class="fld">玩家人數</label><div class="seg pc-seg" id="pcSeg">'+
       [2,3,4,5,6].map(function(n){
-        return '<button type="button" data-pc="'+n+'" class="'+(n===4?"on":"")+'" onclick="pickSeg(this,\'pcSeg\')">'+n+' 人</button>';
+        return '<button type="button" data-pc="'+n+'" class="'+(n===homePc?"on":"")+'" onclick="pickSeg(this,\'pcSeg\')">'+n+' 人</button>';
       }).join("")+'</div>'+
     '<button class="btn primary home-btn" onclick="uiCreate()">建立公開房間（進準備室）</button>'+
-    '<button class="btn home-btn" onclick="uiSolo()">快速單人測試（直接開始）</button>'+
-    '<p class="note">公開房間建立後先進準備室：你設定人數與機器人補位，大家都按「準備」後自動倒數 3 秒開始，不能跳過。快速單人測試是唯一可直接開始的入口（機器人補位，不需準備）。房間由你的裝置主持，對局時請保持頁面開啟；把頁面連結和房間碼傳給朋友即可。</p></div>'+
+    '<button class="btn home-btn" id="soloBtn" onclick="uiSolo()">快速單人測試（你＋'+(homePc-1)+' 位機器人，直接開始）</button>'+
+    '<p class="note">公開房間建立後先進準備室：你設定人數與機器人補位，大家都按「準備」後自動倒數 3 秒開始，不能跳過。<span id="soloNote">快速單人測試會用上方選的 '+homePc+' 人：你 1 人、不足的 '+(homePc-1)+' 位全部由機器人補位，直接開始、不需準備。</span>房間由你的裝置主持，對局時請保持頁面開啟；把頁面連結和房間碼傳給朋友即可。</p></div>'+
     '<div class="card"><h2>加入朋友的房間</h2>'+
     '<label class="fld" for="guestNameInput">你的名字</label>'+
     '<input type="text" id="guestNameInput" maxlength="12" placeholder="例如：阿珍" value="'+name+'">'+
@@ -978,6 +1007,18 @@ function pickSeg(btn, segId){
   var seg = document.getElementById(segId);
   Array.prototype.forEach.call(seg.children, function(b){ b.classList.remove("on"); });
   btn.classList.add("on");
+  if(segId === "pcSeg"){
+    client.homePlayerCount = parseInt(btn.getAttribute("data-pc"),10) || 4;
+    updateSoloLabel(client.homePlayerCount);
+  }
+}
+function updateSoloLabel(pc){
+  pc = Math.max(2, Math.min(6, pc|0 || 4));
+  var btn = document.getElementById("soloBtn");
+  if(btn) btn.textContent = "快速單人測試（你＋"+(pc-1)+" 位機器人，直接開始）";
+  var note = document.getElementById("soloNote");
+  if(note) note.textContent = "快速單人測試會用上方選的 "+pc+" 人：你 1 人、不足的 "+
+    (pc-1)+" 位全部由機器人補位，直接開始、不需準備。";
 }
 function segVal(segId, attr, dflt){
   var seg = document.getElementById(segId);
@@ -998,6 +1039,7 @@ function readName(inputId){
 function uiCreate(){
   var name = readName("hostNameInput"); if(!name) return;
   var pc = segVal("pcSeg","data-pc",4);
+  client.homePlayerCount = pc;
   hostCreateRoom(name, {playerCount:pc, botCount:0});
   broadcast();
 }
@@ -1010,7 +1052,7 @@ function uiJoin(){
 }
 function uiSolo(){
   var name = readName("hostNameInput"); if(!name) return;
-  quickSolo(name);
+  quickSolo(name, segVal("pcSeg","data-pc",client.homePlayerCount||4));
 }
 
 /* ================= 準備室 ================= */
@@ -1095,6 +1137,8 @@ function renderLobby(view){
       : '<button class="btn primary big" onclick="sendReady(true)">準備</button>';
   }
 
+  var abortNotice = (view.log && view.log[0] && view.log[0].indexOf("中止對局") >= 0)
+    ? '<div class="notice">房主已中止對局，大家回到準備室。重新按「準備」即可再開一局。</div>' : "";
   app.innerHTML =
   '<div class="actionbar"><div class="roomline">房間碼 <span class="roomcode">'+
     esc(client.code)+'</span><span>把房間碼給朋友，輸入就能加入，不用帳號</span></div>'+
@@ -1102,12 +1146,12 @@ function renderLobby(view){
     '<div class="instr">已準備 '+readyCount+'／'+slots+' 位真人'+
     (humanCount<slots ? '，還差 '+(slots-humanCount)+' 位玩家加入' : '')+
     '。座位滿了且全員按準備，才會倒數開始。</div></div>'+
-  errHtml() +
+  abortNotice + errHtml() +
   '<div class="card"><h2><span class="step-tag">第一步</span>設定</h2>'+settingsHtml+'</div>'+
   '<div class="card"><h2><span class="step-tag">第二步</span>準備</h2>'+
     playersHtml(view,true)+emptySeats+
     '<div style="text-align:center;margin-top:16px">'+readyBtn+'</div></div>'+
-  '<div class="card"><div class="row"><button class="btn danger" onclick="leaveRoom()">'+
+  '<div class="card"><div class="row"><button class="btn danger" onclick="uiLeave()">'+
     (isHost ? "關閉房間" : "離開房間")+'</button></div></div>'+
   rulesHtml();
 }
@@ -1178,7 +1222,8 @@ function actionBarHtml(view){
       : '<span class="muted">等房主決定是否再來一局。</span>';
   }
   var roomline = client.mode === "solo"
-    ? '<div class="roomline"><span>快速單人測試 · 你＋3 位機器人</span></div>'
+    ? '<div class="roomline"><span>快速單人測試 · 你＋'+view.settings.botCount+
+      ' 位機器人（共 '+view.settings.playerCount+' 人）</span></div>'
     : '<div class="roomline">房間碼 <span class="roomcode">'+esc(client.code)+'</span>'+
       '<span>'+(client.mode==="host" ? "你是房主，保持頁面開啟" : "房主主持中")+'</span></div>';
   return '<div class="actionbar">'+roomline+
@@ -1310,7 +1355,7 @@ function renderGame(view){
     '<div class="card"><div class="row">'+
       ((client.mode==="host"||client.mode==="solo") && view.phase!=="over"
         ? '<button class="btn danger" onclick="uiAbort()">中止對局</button>' : '')+
-      '<button class="btn" onclick="leaveRoom()">離開房間</button>'+
+      '<button class="btn" onclick="uiLeave()">離開房間</button>'+
     '</div></div>'+
     rulesHtml();
 }
@@ -1327,13 +1372,78 @@ function uiPlace(boardIdx){
   client.selectedFarmer = null;
   sendAction({kind:"place", num:num, board:boardIdx});
 }
-function uiAbort(){ hostAbortToLobby(); }
+var pendingConfirm = null;
+function askConfirm(kind){
+  pendingConfirm = kind;
+  var phase = client.view ? client.view.phase : "";
+  var title, text, okText, cancelText = "取消，留在對局";
+  if(kind === "abort" && client.mode === "solo"){
+    title = "中止這局單人測試？";
+    text = "確定要中止對局嗎？中止後會停止機器人、結束這局並回到首頁，進度不會保留。";
+    okText = "中止並回首頁";
+  } else if(kind === "abort"){
+    title = "中止對局？";
+    text = "確定要中止對局嗎？所有玩家會一起回到準備室，重新準備後可再開一局。";
+    okText = "中止對局";
+  } else if(client.mode === "solo"){
+    title = "離開這局單人測試？";
+    text = "確定要離開嗎？離開後會結束這局並回到首頁，進度不會保留。";
+    okText = "離開並回首頁";
+  } else if(client.mode === "host"){
+    title = phase === "lobby" ? "關閉房間？" : "離開房間？";
+    text = "你是房主，離開後房間會關閉，其他玩家的連線也會中斷。";
+    okText = phase === "lobby" ? "關閉房間" : "離開房間";
+    if(phase === "lobby") cancelText = "取消，留在準備室";
+  } else {
+    title = "離開房間？";
+    text = phase === "lobby"
+      ? "確定要離開準備室嗎？你的座位會被移除。"
+      : "確定要離開對局嗎？你的座位會由機器人託管，之後可用同一個名字重新加入接回。";
+    okText = "離開房間";
+    if(phase === "lobby") cancelText = "取消，留在準備室";
+  }
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmText").textContent = text;
+  document.getElementById("confirmOk").textContent = okText;
+  document.getElementById("confirmCancel").textContent = cancelText;
+  document.getElementById("confirmOverlay").hidden = false;
+  try{ document.getElementById("confirmCancel").focus(); }catch(e){}
+}
+function closeConfirm(){
+  pendingConfirm = null;
+  var ov = document.getElementById("confirmOverlay");
+  if(ov) ov.hidden = true;
+}
+function uiConfirmCancel(){ closeConfirm(); }
+function uiConfirmOk(){
+  var kind = pendingConfirm;
+  closeConfirm();
+  if(kind === "abort"){
+    if(client.mode === "solo"){
+      /* 停止機器人計時器、結束對局、回首頁（保留名字與選好的人數） */
+      leaveRoom();
+    } else if(client.mode === "host"){
+      hostAbortToLobby();
+    }
+  } else if(kind === "leave"){
+    leaveRoom();
+  }
+}
+function uiAbort(){ askConfirm("abort"); }
+function uiLeave(){ askConfirm("leave"); }
+document.getElementById("confirmOverlay").addEventListener("click", function(e){
+  if(e.target === this) closeConfirm();
+});
+document.addEventListener("keydown", function(e){
+  if(e.key === "Escape" && pendingConfirm) closeConfirm();
+});
 function uiRematch(){
   if(client.mode === "solo"){
     hostAbortToLobby();
     /* solo 直接重開一局 */
     host.players.forEach(function(p){ p.ready = true; });
-    host.settings = {playerCount:4, botCount:3};
+    var pc = Math.max(2, Math.min(6, host.settings.playerCount|0 || 4));
+    host.settings = {playerCount:pc, botCount:pc-1};
     startGame();
   } else {
     hostAbortToLobby();
