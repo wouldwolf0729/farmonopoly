@@ -51,15 +51,36 @@
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .grow{flex:1 1 auto;min-width:0}
 
-  /* hero / home */
+  /* hero / home（房間頁面，版面比照《馬尼拉》） */
   .hero{text-align:center;padding:26px 10px 4px}
-  .hero .fruits{display:flex;justify-content:center;gap:6px;margin-bottom:8px}
   .hero h1{font-size:2.4rem;letter-spacing:.06em;color:var(--green-d)}
   .hero p{color:var(--muted);margin:8px 0 0}
+  .banner{margin-top:6px;border-radius:18px;color:#fff;padding:24px 26px 26px;
+    background:
+      repeating-linear-gradient(178deg,rgba(255,255,255,.05) 0 2px,transparent 2px 26px),
+      linear-gradient(120deg,#14532d 0%,#1b5e20 55%,#2e7d32 100%);
+    box-shadow:var(--shadow);display:flex;gap:16px;align-items:center}
+  .banner .banner-text{flex:1 1 auto;min-width:0}
+  .banner h1{font-size:2.35rem;letter-spacing:.22em;line-height:1.2}
+  .banner p{margin:10px 0 0;line-height:1.7;font-size:1rem;color:rgba(255,255,255,.92)}
+  .banner .fruits{flex:0 0 auto;display:flex;gap:4px}
+  @media(max-width:640px){.banner{padding:20px}.banner h1{font-size:1.9rem}
+    .banner .fruits{display:none}}
   .home-grid{display:grid;grid-template-columns:1fr;gap:0}
-  @media(min-width:760px){.home-grid{grid-template-columns:1fr 1fr;gap:14px}
-    .home-grid .card{margin-top:14px}}
-  .code-input{text-transform:uppercase;letter-spacing:.35em;text-align:center;font-weight:900;font-size:1.4rem}
+  @media(min-width:760px){.home-grid{grid-template-columns:1fr 1fr;gap:14px}}
+  .home-grid .card{padding:20px}
+  .home-grid .card>h2{font-size:1.25rem;margin-bottom:4px}
+  .home-grid label.fld{margin-top:16px}
+  .home-grid .note{color:var(--muted);line-height:1.75;margin:16px 0 0;font-size:.95rem}
+  .home-btn{display:flex;width:fit-content;max-width:100%;margin-top:16px;
+    padding:12px 22px;border-radius:11px;font-size:1.05rem}
+  .seg.pc-seg{display:flex;gap:10px;border:none;overflow:visible;width:100%}
+  .seg.pc-seg button{flex:1 1 0;background:var(--panel2);border:1.5px solid var(--line);
+    border-radius:11px;color:var(--ink);padding:11px 4px;font-size:1.05rem;min-width:0}
+  .seg.pc-seg button.on{background:var(--green);border-color:var(--green);color:#fff}
+  @media (prefers-color-scheme: dark){.seg.pc-seg button.on{color:#0e1c0b}}
+  .code-input{text-transform:uppercase;letter-spacing:.3em;font-weight:900}
+  .code-input::placeholder{letter-spacing:normal;font-weight:400}
   .err{background:#fdecea;color:#8e1414;border:1px solid #f3b8b3;border-radius:12px;
     padding:10px 14px;margin-top:12px;font-weight:600}
   @media (prefers-color-scheme: dark){.err{background:#3d1a1a;color:#ffcdd2;border-color:#6d2b2b}}
@@ -929,34 +950,28 @@ function rulesHtml(){
 function renderHome(){
   var name = esc(client.myName || "");
   app.innerHTML =
-  '<div class="hero"><div class="fruits">'+
-    FRUITS.map(function(f){return fruitIcon(f.id,44);}).join("")+
-  '</div><h1>小農巴菲特</h1>'+
-  '<p>2～6 人果園投資桌遊：藏好果農數字、搶先採水果、兌換任務卡；有人達 8 分後，於該回合結束結算，最高分獲勝！</p></div>'+
+  '<div class="banner"><div class="banner-text"><h1>小農巴菲特</h1>'+
+  '<p>藏好果農數字、搶先採水果、兌換任務卡，有人達 8 分後於該回合結束結算。2～6 人多人連線，朋友不用帳號，輸入房間碼就能加入。</p></div>'+
+  '<div class="fruits">'+FRUITS.map(function(f){return fruitIcon(f.id,40);}).join("")+'</div></div>'+
   errHtml() +
-  '<div class="card"><label class="fld" for="nameInput">你的名字</label>'+
-  '<input type="text" id="nameInput" maxlength="12" placeholder="例如：高登" value="'+name+'"></div>'+
   '<div class="home-grid">'+
-    '<div class="card"><h2>建立房間（當房主）</h2>'+
-    '<p class="muted small">建立後把房間碼給朋友，他們輸入房間碼就能加入，不用帳號。房主對局期間要保持頁面開啟。</p>'+
-    '<label class="fld">玩家人數</label><div class="seg" id="pcSeg">'+
+    '<div class="card"><h2>開房間／單人測試</h2>'+
+    '<label class="fld" for="hostNameInput">你的名字</label>'+
+    '<input type="text" id="hostNameInput" maxlength="12" placeholder="例如：阿銘" value="'+name+'">'+
+    '<label class="fld">玩家人數</label><div class="seg pc-seg" id="pcSeg">'+
       [2,3,4,5,6].map(function(n){
         return '<button type="button" data-pc="'+n+'" class="'+(n===4?"on":"")+'" onclick="pickSeg(this,\'pcSeg\')">'+n+' 人</button>';
       }).join("")+'</div>'+
-    '<label class="fld">機器人補位</label><div class="seg" id="bcSeg">'+
-      [0,1,2,3].map(function(n){
-        return '<button type="button" data-bc="'+n+'" class="'+(n===0?"on":"")+'" onclick="pickSeg(this,\'bcSeg\')">'+n+' 位</button>';
-      }).join("")+'</div>'+
-    '<p class="muted small">真人座位＝人數－機器人。進房後房主還可以再調整。</p>'+
-    '<button class="btn primary big" style="width:100%" onclick="uiCreate()">建立房間</button></div>'+
-    '<div class="card"><h2>加入房間</h2>'+
-    '<label class="fld" for="codeInput">房間碼（4 碼）</label>'+
-    '<input type="text" id="codeInput" class="code-input" maxlength="4" placeholder="ABCD" autocomplete="off">'+
-    '<button class="btn primary big" style="width:100%;margin-top:14px" onclick="uiJoin()">加入房間</button>'+
-    '<hr style="border:none;border-top:1px solid var(--line);margin:18px 0">'+
-    '<h2>快速單人測試</h2>'+
-    '<p class="muted small">你＋3 位機器人，直接開始，不用等準備。</p>'+
-    '<button class="btn big" style="width:100%" onclick="uiSolo()">開始單人測試</button></div>'+
+    '<button class="btn primary home-btn" onclick="uiCreate()">建立公開房間（進準備室）</button>'+
+    '<button class="btn home-btn" onclick="uiSolo()">快速單人測試（直接開始）</button>'+
+    '<p class="note">公開房間建立後先進準備室：你設定人數與機器人補位，大家都按「準備」後自動倒數 3 秒開始，不能跳過。快速單人測試是唯一可直接開始的入口（機器人補位，不需準備）。房間由你的裝置主持，對局時請保持頁面開啟；把頁面連結和房間碼傳給朋友即可。</p></div>'+
+    '<div class="card"><h2>加入朋友的房間</h2>'+
+    '<label class="fld" for="guestNameInput">你的名字</label>'+
+    '<input type="text" id="guestNameInput" maxlength="12" placeholder="例如：阿珍" value="'+name+'">'+
+    '<label class="fld" for="codeInput">房間碼</label>'+
+    '<input type="text" id="codeInput" class="code-input" maxlength="4" placeholder="4 碼英數字" autocomplete="off">'+
+    '<button class="btn primary home-btn" onclick="uiJoin()">加入房間（進準備室）</button>'+
+    '<p class="note">不用註冊帳號。加入後先看房主設定，再按大大的「準備」按鈕；全員準備後自動倒數開始。斷線時用同一個名字重新加入同一房間碼，會回到原本座位。</p></div>'+
   '</div>' + rulesHtml();
 }
 function pickSeg(btn, segId){
@@ -972,29 +987,29 @@ function segVal(segId, attr, dflt){
       return parseInt(seg.children[i].getAttribute(attr),10);
   return dflt;
 }
-function readName(){
-  var el = document.getElementById("nameInput");
+function readName(inputId){
+  var el = document.getElementById(inputId);
   var name = el ? el.value.trim().slice(0,12) : "";
   if(!name){ client.error = "請先輸入你的名字。"; render(); return null; }
   client.error = "";
+  client.myName = name;
   return name;
 }
 function uiCreate(){
-  var name = readName(); if(!name) return;
+  var name = readName("hostNameInput"); if(!name) return;
   var pc = segVal("pcSeg","data-pc",4);
-  var bc = Math.min(segVal("bcSeg","data-bc",0), pc-1);
-  hostCreateRoom(name, {playerCount:pc, botCount:bc});
+  hostCreateRoom(name, {playerCount:pc, botCount:0});
   broadcast();
 }
 function uiJoin(){
-  var name = readName(); if(!name) return;
+  var name = readName("guestNameInput"); if(!name) return;
   var el = document.getElementById("codeInput");
   var code = el ? el.value.trim().toUpperCase() : "";
   if(code.length !== 4){ client.error = "請輸入 4 碼房間碼。"; render(); return; }
   guestJoin(name, code);
 }
 function uiSolo(){
-  var name = readName(); if(!name) return;
+  var name = readName("hostNameInput"); if(!name) return;
   quickSolo(name);
 }
 
