@@ -234,6 +234,29 @@ var COLORS = [
   {name:"綠", hex:"#2e7d32"}, {name:"紫", hex:"#7b1fa2"}, {name:"橘", hex:"#ef6c00"}
 ];
 var BOT_NAMES = ["小芒","阿荔","蓮霧哥","香蕉弟","鳳梨姐","果農伯"];
+var BOT_DIFFICULTIES = [
+  {id:"easy",   name:"簡單", desc:"擺放多半隨機，常把高號果農浪費在普通果園，兌換也常猶豫。"},
+  {id:"medium", name:"中等", desc:"會看水果與任務需求擺放、採集，付得起就兌換分數最高的任務卡。"},
+  {id:"hard",   name:"困難", desc:"依水果價值與任務需求選位置，預測對手搶奪，採集會兼顧阻擋。"},
+  {id:"expert", name:"專家", desc:"精算每格期望收益、任務兌換時機，並優先阻擋領先者。"}
+];
+function normalizeDifficulty(d){
+  for(var i=0;i<BOT_DIFFICULTIES.length;i++)
+    if(BOT_DIFFICULTIES[i].id===d) return d;
+  return "medium";
+}
+function difficultyName(d){
+  d = normalizeDifficulty(d);
+  for(var i=0;i<BOT_DIFFICULTIES.length;i++)
+    if(BOT_DIFFICULTIES[i].id===d) return BOT_DIFFICULTIES[i].name;
+  return "中等";
+}
+function difficultyDesc(d){
+  d = normalizeDifficulty(d);
+  for(var i=0;i<BOT_DIFFICULTIES.length;i++)
+    if(BOT_DIFFICULTIES[i].id===d) return BOT_DIFFICULTIES[i].desc;
+  return "";
+}
 var PEER_PREFIX = "xiaonong-buffett-";
 var TARGET_SCORE = 8;
 
@@ -278,7 +301,7 @@ var client = {
   myName: "", code: "", peer: null, hostConn: null,
   conns: {},             /* host: seatId -> conn */
   mySeatId: null, view: null, error: "", joining: false,
-  selectedFarmer: null, homePlayerCount: 4
+  selectedFarmer: null, homePlayerCount: 4, homeBotDifficulty: "medium"
 };
 var host = null;         /* 房主權威狀態（solo 時同樣使用） */
 var botTimer = null, countdownTimer = null, revealTimer = null;
@@ -298,9 +321,11 @@ function seatIndex(G, seatId){
 
 /* ================= 房主：建立房間狀態 ================= */
 function newHostState(settings){
+  settings = settings || {};
+  settings.botDifficulty = normalizeDifficulty(settings.botDifficulty);
   return {
     phase: "lobby",            /* lobby | place | reveal | harvest | exchange | over */
-    settings: settings,        /* {playerCount, botCount} */
+    settings: settings,        /* {playerCount, botCount, botDifficulty} */
     players: [],               /* 含機器人座位（開局時補齊） */
     boards: [], missionsOpen: [], deck: [], bag: [],
     startIdx: 0, turnSeatId: null, round: 0,
@@ -432,19 +457,24 @@ function hostSetReady(seatId, ready){
   if(!ready) stopCountdown();
   broadcast(); maybeStartCountdown();
 }
-function hostUpdateSettings(playerCount, botCount){
+function hostUpdateSettings(playerCount, botCount, botDifficulty){
   var G = host; if(!G || G.phase !== "lobby") return;
   playerCount = Math.max(2, Math.min(6, playerCount|0));
   botCount = Math.max(0, Math.min(playerCount-1, botCount|0));
+  botDifficulty = normalizeDifficulty(
+    botDifficulty || G.settings.botDifficulty);
   if(humans(G).length > playerCount - botCount){
     client.error = "目前已有 "+humans(G).length+" 位真人，真人座位不能少於這個數字。";
     render(); return;
   }
   client.error = "";
-  G.settings = {playerCount: playerCount, botCount: botCount};
+  G.settings = {playerCount: playerCount, botCount: botCount,
+    botDifficulty: botDifficulty};
+  client.homeBotDifficulty = botDifficulty;
   G.players.forEach(function(p){ if(!p.isBot) p.ready = false; });
   stopCountdown();
-  log(G, "房主更新設定："+playerCount+" 人（機器人補位 "+botCount+"），全員準備已重置。");
+  log(G, "房主更新設定："+playerCount+" 人（機器人補位 "+botCount+
+    "，機器人難度："+difficultyName(botDifficulty)+"），全員準備已重置。");
   broadcast();
 }
 function lobbyReadyToStart(G){
@@ -500,7 +530,8 @@ function startGame(){
   for(var b=0;b<G.players.length;b++) G.boards.push({fruits:[], slots:[]});
   G.startIdx = Math.floor(Math.random()*G.players.length);
   G.round = 0; G.winners = [];
-  log(G, "遊戲開始！"+G.players.length+" 人、"+G.boards.length+" 塊果園、公開任務卡 "+G.missionsOpen.length+" 張。");
+  log(G, "遊戲開始！"+G.players.length+" 人、"+G.boards.length+" 塊果園、公開任務卡 "+G.missionsOpen.length+" 張"+
+    (G.settings.botCount>0 ? "，機器人難度："+difficultyName(G.settings.botDifficulty) : "")+"。");
   beginRound();
 }
 function drawFruit(G){
@@ -700,7 +731,7 @@ function hostAbortToLobby(){
 
 /* ================= 機器人 / 託管 ================= */
 function fruitDesire(G, p, fruitId){
-  /* 這顆水果對玩家多有用：能推進公開任務卡、或湊對 */
+  /* 這顆水果對玩家多有用：能推進公開任務卡、或湊對（中等難度沿用） */
   var v = 1 + (p.fruits[fruitId]||0) * 0.6;
   G.missionsOpen.forEach(function(m){
     var need = m.cost[fruitId]||0;
@@ -708,47 +739,283 @@ function fruitDesire(G, p, fruitId){
   });
   return v;
 }
-function botAct(seatId){
-  var G = host; if(!G) return;
-  var p = playerById(G, seatId); if(!p) return;
-  if(G.phase === "place" && G.turnSeatId === seatId){
-    var open = [];
-    G.boards.forEach(function(bd,bi){ if(bd.slots.length<3) open.push(bi); });
-    if(!open.length || !p.farmers.length) return;
-    var scored = open.map(function(bi){
+function botDifficultyOf(G){
+  return normalizeDifficulty(G && G.settings && G.settings.botDifficulty);
+}
+/* 取得這顆水果後，是否剛好湊齊某張公開任務卡（回傳最高分，0=沒有） */
+function completesMissionScore(G, p, fruitId){
+  var best = 0;
+  G.missionsOpen.forEach(function(m){
+    if(!(m.cost[fruitId]>0)) return;
+    var ok = Object.keys(m.cost).every(function(k){
+      var have = (p.fruits[k]||0) + (k===fruitId ? 1 : 0);
+      return have >= m.cost[k];
+    });
+    if(ok && m.score > best) best = m.score;
+  });
+  return best;
+}
+/* 困難／專家用的水果價值：任務效率、湊齊獎勵、過剩遞減 */
+function fruitValue(G, p, fruitId, expert){
+  var have = p.fruits[fruitId]||0;
+  var v = 1;
+  var useful = false;
+  G.missionsOpen.forEach(function(m){
+    var need = m.cost[fruitId]||0;
+    if(!need || have >= need) return;
+    useful = true;
+    var totalCost = 0, missing = 0;
+    Object.keys(m.cost).forEach(function(k){
+      totalCost += m.cost[k];
+      missing += Math.max(0, m.cost[k] - (p.fruits[k]||0));
+    });
+    /* 分數／成本效率，越接近湊齊越值錢 */
+    v += (m.score / totalCost) * (expert ? 2.6 : 2.0) * (missing<=1 ? 1.8 : (missing===2 ? 1.25 : 1));
+  });
+  var comp = completesMissionScore(G, p, fruitId);
+  if(comp) v += comp * (expert ? 3.2 : 2.2);
+  if(!useful) v += have===0 ? 0.35 : -0.25*have; /* 沒任務需要就只是庫存 */
+  else v += Math.min(have,2) * 0.15;
+  /* 自己已接近 8 分時，能湊齊任務的水果價值再放大 */
+  if(expert && comp && p.score + comp >= TARGET_SCORE) v += 6;
+  return v;
+}
+function leaderOf(G, exceptSeatId){
+  var best = null;
+  G.players.forEach(function(q){
+    if(q.seatId===exceptSeatId) return;
+    if(!best || q.score > best.score) best = q;
+  });
+  return best;
+}
+/* 估計把 num 號果農放到某果園的期望收益。
+   只用公開資訊：已放果農的數量（不偷看隱藏數字）、各人剩餘果農數、水果與任務。
+   ahead = 預估會排在自己前面採集的人數（含未來可能來搶的高號果農）。 */
+function placementEV(G, p, boardIdx, num, expert){
+  var bd = G.boards[boardIdx];
+  var values = bd.fruits.map(function(f){ return fruitValue(G,p,f,expert); })
+    .sort(function(a,b){ return b-a; });
+  if(!values.length) return -2;
+  /* 已在這塊果園的對手果農：數字未知，依號碼大小估計排在前面的機率 */
+  var ahead = 0;
+  bd.slots.forEach(function(s){
+    if(s.seatId===p.seatId){
+      /* 自己的另一個果農：兩次採集不重複計，價值略打折 */
+      ahead += 0.55;
+    } else {
+      ahead += num===3 ? 0.18 : (num===2 ? 0.5 : 0.82);
+    }
+  });
+  /* 未來還沒擺的對手果農可能來搶：果園越誘人、空位越多，機率越高 */
+  var futureFarmers = 0;
+  G.players.forEach(function(q){
+    if(q.seatId!==p.seatId) futureFarmers += q.farmers.length;
+  });
+  var openSlots = 3 - bd.slots.length - 1;
+  if(openSlots>0 && futureFarmers>0){
+    var lure = Math.min(1, (values[0]||0)/7);
+    var contest = Math.min(openSlots, futureFarmers) *
+      (expert ? 0.30 : 0.22) * (0.4+0.6*lure);
+    ahead += contest * (num===3 ? 0.25 : (num===2 ? 0.6 : 0.9));
+  }
+  /* 依 ahead 在排序後的水果價值間內插（ahead=0 拿最好，1 拿第二…） */
+  var idx = Math.min(ahead, values.length-0.001);
+  var lo = Math.floor(idx), frac = idx-lo;
+  var ev = values[lo]*(1-frac) + (values[Math.min(lo+1,values.length-1)]||0)*frac;
+  if(ahead >= values.length) ev *= 0.25; /* 很可能空手 */
+  /* 阻擋：領先者若急需這塊果園的水果，自己佔位有額外價值（專家更重視） */
+  var leader = leaderOf(G, p.seatId);
+  if(leader && leader.score>0){
+    var deny = 0;
+    bd.fruits.forEach(function(f){
+      var comp = completesMissionScore(G, leader, f);
+      if(comp) deny = Math.max(deny, comp);
+    });
+    if(deny) ev += deny * (expert ? (leader.score>=TARGET_SCORE-3 ? 0.9 : 0.45) : 0.3);
+  }
+  /* 高號果農的機會成本：用在低價值果園是浪費，留著之後搶好果園 */
+  var bestElsewhere = 0;
+  G.boards.forEach(function(b2, bi2){
+    if(bi2===boardIdx || b2.slots.length>=3) return;
+    b2.fruits.forEach(function(f){
+      bestElsewhere = Math.max(bestElsewhere, fruitValue(G,p,f,expert));
+    });
+  });
+  var ownLeft = p.farmers.length; /* 含這次要放的 */
+  if(num===3 && ownLeft>1) ev -= Math.max(0, bestElsewhere-(values[0]||0)) * (expert?0.35:0.2);
+  if(num===1 && ownLeft>1) ev += 0.15; /* 先丟小號探路 */
+  return ev;
+}
+function botPlace(G, p, diff){
+  var open = [];
+  G.boards.forEach(function(bd,bi){ if(bd.slots.length<3) open.push(bi); });
+  if(!open.length || !p.farmers.length) return;
+  var farmers = p.farmers.slice().sort(function(a,b){return a-b;});
+  if(diff==="easy"){
+    /* 簡單：多半隨機，常把最高號浪費在隨機（甚至最差）果園 */
+    var bi, num;
+    if(Math.random()<0.78){
+      bi = open[Math.floor(Math.random()*open.length)];
+      num = Math.random()<0.6 ? farmers[farmers.length-1]
+            : farmers[Math.floor(Math.random()*farmers.length)];
+    } else {
+      var scoredE = open.map(function(b){
+        var v=0; G.boards[b].fruits.forEach(function(f){ v+=fruitDesire(G,p,f); });
+        return {bi:b, v:v+Math.random()*6};
+      }).sort(function(a,b){return b.v-a.v;});
+      bi = scoredE[0].bi;
+      num = farmers[Math.floor(Math.random()*farmers.length)];
+    }
+    doPlace(p.seatId, num, bi);
+    return;
+  }
+  if(diff==="medium"){
+    /* 中等：原本邏輯 */
+    var scored = open.map(function(bi2){
       var v = 0;
-      G.boards[bi].fruits.forEach(function(f){ v += fruitDesire(G,p,f); });
-      /* 已有高數字果農的版圖比較難搶 */
-      G.boards[bi].slots.forEach(function(s){ v -= s.num * 0.7; });
-      return {bi:bi, v:v + Math.random()*1.5};
+      G.boards[bi2].fruits.forEach(function(f){ v += fruitDesire(G,p,f); });
+      G.boards[bi2].slots.forEach(function(s){ v -= s.num * 0.7; });
+      return {bi:bi2, v:v + Math.random()*1.5};
     }).sort(function(a,b){return b.v-a.v;});
     var best = scored[0], worst = scored[scored.length-1];
-    var farmers = p.farmers.slice().sort(function(a,b){return a-b;});
-    var num;
-    if(best.v >= 6) num = farmers[farmers.length-1];        /* 好版圖用大數字搶 */
-    else if(best.v <= 2.5 && scored.length > 1) num = farmers[0];
-    else num = farmers[Math.floor(Math.random()*farmers.length)];
-    var boardIdx = (num === farmers[0] && worst.v < best.v - 3 && Math.random()<0.5)
+    var numM;
+    if(best.v >= 6) numM = farmers[farmers.length-1];
+    else if(best.v <= 2.5 && scored.length > 1) numM = farmers[0];
+    else numM = farmers[Math.floor(Math.random()*farmers.length)];
+    var boardIdx = (numM === farmers[0] && worst.v < best.v - 3 && Math.random()<0.5)
       ? worst.bi : best.bi;
-    doPlace(seatId, num, boardIdx);
+    doPlace(p.seatId, numM, boardIdx);
+    return;
   }
-  else if(G.phase === "harvest"){
-    var cur = currentHarvest(G);
-    if(!cur || cur.seatId !== seatId) return;
-    var fruits = G.boards[cur.boardIdx].fruits;
-    if(!fruits.length){ advanceHarvest(); return; }
-    var pick = fruits.slice().sort(function(a,b){
+  /* 困難／專家：枚舉每個（果園 × 果農號碼）的期望收益 */
+  var expert = diff==="expert";
+  var options = [];
+  open.forEach(function(bi3){
+    farmers.forEach(function(n){
+      options.push({bi:bi3, num:n,
+        ev: placementEV(G,p,bi3,n,expert) + Math.random()*(expert?0.12:0.55)});
+    });
+  });
+  options.sort(function(a,b){return b.ev-a.ev;});
+  doPlace(p.seatId, options[0].num, options[0].bi);
+}
+function botPick(G, p, diff){
+  var cur = currentHarvest(G);
+  if(!cur || cur.seatId !== p.seatId) return;
+  var fruits = G.boards[cur.boardIdx].fruits;
+  if(!fruits.length){ advanceHarvest(); return; }
+  var pick;
+  if(diff==="easy" && Math.random()<0.62){
+    pick = fruits[Math.floor(Math.random()*fruits.length)];
+  } else if(diff==="medium" || diff==="easy"){
+    pick = fruits.slice().sort(function(a,b){
       return fruitDesire(G,p,b)-fruitDesire(G,p,a);
     })[0];
-    doHarvestPick(seatId, pick);
+  } else {
+    var expert = diff==="expert";
+    /* 之後還會在這塊果園採集的對手（阻擋對象） */
+    var later = [];
+    for(var i=G.harvestIdx+1;i<G.harvestQueue.length;i++){
+      var q = G.harvestQueue[i];
+      if(q.boardIdx===cur.boardIdx && q.seatId!==p.seatId){
+        var qp = playerById(G,q.seatId);
+        if(qp) later.push(qp);
+      }
+    }
+    var leader = leaderOf(G,p.seatId);
+    pick = fruits.slice().sort(function(a,b){
+      function score(f){
+        var v = fruitValue(G,p,f,expert);
+        later.forEach(function(qp){
+          var deny = fruitValue(G,qp,f,expert);
+          var w = expert ? 0.35 : 0.22;
+          if(leader && qp.seatId===leader.seatId)
+            w = expert ? (leader.score>=TARGET_SCORE-3 ? 0.85 : 0.5) : 0.35;
+          v += deny*w;
+          if(expert && completesMissionScore(G,qp,f)) v += 1.2;
+        });
+        return v;
+      }
+      return score(b)-score(a);
+    })[0];
   }
-  else if(G.phase === "exchange" && G.turnSeatId === seatId){
-    var afford = G.missionsOpen.filter(function(m){return canAfford(p.fruits,m.cost);});
-    if(afford.length){
-      afford.sort(function(a,b){return b.score-a.score;});
-      doExchange(seatId, afford[0].id);
-    } else doPass(seatId);
+  doHarvestPick(p.seatId, pick);
+}
+function missionCostTotal(m){
+  var t=0; Object.keys(m.cost).forEach(function(k){ t+=m.cost[k]; }); return t;
+}
+/* 兌換這張卡的機會成本：消耗的水果本來能推進其他任務多少 */
+function missionOpportunityCost(G, p, m, expert){
+  var cost = 0;
+  G.missionsOpen.forEach(function(other){
+    if(other.id===m.id) return;
+    var missing=0;
+    Object.keys(other.cost).forEach(function(k){
+      missing += Math.max(0, other.cost[k]-(p.fruits[k]||0));
+    });
+    if(missing>1) return; /* 只在意快湊齊的其他任務 */
+    Object.keys(m.cost).forEach(function(k){
+      if(other.cost[k] && (p.fruits[k]||0) <= other.cost[k])
+        cost += (other.score/missionCostTotal(other)) * (expert?1.6:1.0);
+    });
+  });
+  return cost;
+}
+function botExchange(G, p, diff){
+  var afford = G.missionsOpen.filter(function(m){return canAfford(p.fruits,m.cost);});
+  if(!afford.length){ doPass(p.seatId); return; }
+  if(diff==="easy"){
+    /* 簡單：常猶豫 PASS，或隨便兌換低分卡 */
+    if(Math.random()<0.45){ doPass(p.seatId); return; }
+    afford.sort(function(a,b){return a.score-b.score;});
+    doExchange(p.seatId, afford[Math.random()<0.6?0:afford.length-1].id);
+    return;
   }
+  if(diff==="medium"){
+    afford.sort(function(a,b){return b.score-a.score;});
+    doExchange(p.seatId, afford[0].id);
+    return;
+  }
+  var expert = diff==="expert";
+  var leader = leaderOf(G,p.seatId);
+  var lastChance = G.passStreak >= G.players.length-1;
+  var scored = afford.map(function(m){
+    var v = m.score*3 - missionCostTotal(m)*0.7
+      - missionOpportunityCost(G,p,m,expert);
+    if(p.score + m.score >= TARGET_SCORE) v += expert?8:4; /* 衝線優先 */
+    /* 阻擋：領先者也付得起、且兌換後會衝線／大幅領先的卡，搶先拿走 */
+    if(leader && canAfford(leader.fruits,m.cost)){
+      v += m.score * (expert ? 0.9 : 0.45);
+      if(leader.score + m.score >= TARGET_SCORE) v += expert?7:3;
+    }
+    return {m:m, v:v};
+  }).sort(function(a,b){return b.v-a.v;});
+  var best = scored[0];
+  /* 時機判斷：低分卡會吃掉快湊齊高分卡的關鍵水果、且回合還不會結束時，先 PASS 保存。
+     但若自己快衝線、或再 PASS 回合就結束（最後機會），就直接兌換。 */
+  var savingForBetter = G.missionsOpen.some(function(m){
+    if(m.score<=best.m.score || canAfford(p.fruits,m.cost)) return false;
+    var missing=0;
+    Object.keys(m.cost).forEach(function(k){
+      missing += Math.max(0, m.cost[k]-(p.fruits[k]||0));
+    });
+    return missing===1;
+  });
+  if(!lastChance && savingForBetter && best.m.score<=1 &&
+     p.score+best.m.score < TARGET_SCORE &&
+     missionOpportunityCost(G,p,best.m,expert) > (expert?1.2:2.0)){
+    doPass(p.seatId);
+    return;
+  }
+  doExchange(p.seatId, best.m.id);
+}
+function botAct(seatId, forceDifficulty){
+  var G = host; if(!G) return;
+  var p = playerById(G, seatId); if(!p) return;
+  var diff = normalizeDifficulty(forceDifficulty || botDifficultyOf(G));
+  if(G.phase === "place" && G.turnSeatId === seatId) botPlace(G,p,diff);
+  else if(G.phase === "harvest") botPick(G,p,diff);
+  else if(G.phase === "exchange" && G.turnSeatId === seatId) botExchange(G,p,diff);
 }
 function scheduleBot(){
   if(botTimer){ clearTimeout(botTimer); botTimer = null; }
@@ -766,10 +1033,10 @@ function scheduleBot(){
   if(p.isBot){
     botTimer = setTimeout(function(){ botAct(seatId); }, delay);
   } else if(!p.connected){
-    /* 斷線託管：給 4 秒重連緩衝，之後機器人代打 */
+    /* 斷線託管：給 4 秒重連緩衝，之後以中等難度代打（不受房間難度影響） */
     botTimer = setTimeout(function(){
       var q = host && playerById(host, seatId);
-      if(q && !q.connected) botAct(seatId);
+      if(q && !q.connected) botAct(seatId, "medium");
     }, 4000);
   }
 }
@@ -905,16 +1172,19 @@ function leaveRoom(){
   client.code = ""; client.error = ""; client.selectedFarmer = null;
   render();
 }
-function quickSolo(name, playerCount){
+function quickSolo(name, playerCount, botDifficulty){
   var pc = Math.max(2, Math.min(6, playerCount|0 || 4));
+  var diff = normalizeDifficulty(botDifficulty || client.homeBotDifficulty);
   client.mode = "solo"; client.myName = name; client.code = ""; client.error = "";
-  client.homePlayerCount = pc; client.selectedFarmer = null;
-  host = newHostState({playerCount:pc, botCount:pc-1});
+  client.homePlayerCount = pc; client.homeBotDifficulty = diff;
+  client.selectedFarmer = null;
+  host = newHostState({playerCount:pc, botCount:pc-1, botDifficulty:diff});
   var me = makePlayer("s1", name, false);
   me.ready = true;
   host.players.push(me);
   client.mySeatId = "s1";
-  log(host, "快速單人測試：你＋"+(pc-1)+" 位機器人（共 "+pc+" 人）。");
+  log(host, "快速單人測試：你＋"+(pc-1)+" 位機器人（共 "+pc+" 人，機器人難度："+
+    difficultyName(diff)+"）。");
   startGame();
 }
 
@@ -972,6 +1242,7 @@ function rulesHtml(){
   '<li><b>2. 翻開排序採集：</b>全部翻開，每塊版圖依數字由大到小排序（3 最先挑、1 最後），同數字維持放置先後。從最左邊版圖開始，依序每個果農挑走該版圖 1 個水果。每人每回合共得 3 個水果，保留累積。</li>'+
   '<li><b>3. 兌換任務卡：</b>由起始玩家開始順時針輪流，輪到自己可 PASS 或支付指定水果組合兌換 1 張公開任務卡得分，支付的水果丟回袋子，立即補 1 張維持公開數量。持續輪流直到連續所有人都 PASS（先 PASS 的人之後仍可兌換），回合結束。</li>'+
   '<li><b>4. 回合結束：</b>起始玩家換下一位，每塊版圖補滿 3 個水果，公開任務卡保留，重新擺放。</li>'+
+  '<li><b>機器人難度：</b>簡單／中等／困難／專家四檔，預設中等，全房機器人共用同一難度。首頁快速單人測試區可先選，公開房間由房主在準備室調整（改設定會重置全員準備），對局中會顯示目前難度。簡單多半隨機擺放、常浪費高號果農；中等會看水果與任務需求；困難會預測對手搶奪並兼顧阻擋；專家會精算期望收益、兌換時機並優先阻擋領先者。斷線託管固定以中等代打。</li>'+
   '<li><b>本網頁實作說明：</b>水果片 35 個＝5 種各 7 個；任務卡 28 張以 2～3 個水果組合、1～3 分合理分布產生（1 分：同種 2 個或兩種各 1；2 分：同種 3 個或 2＋1；3 分：三種各 1）。水果袋耗盡時果園以現有水果進行、採不到的果農空手而回；任務卡牌庫耗盡時不再補卡，公開卡兌換完畢則直接結算。斷線玩家由機器人託管，用同一個名字重新加入可接回座位。房主對局期間要保持頁面開啟。</li>'+
   '</ul></details></div>';
 }
@@ -991,8 +1262,18 @@ function renderHome(){
       [2,3,4,5,6].map(function(n){
         return '<button type="button" data-pc="'+n+'" class="'+(n===homePc?"on":"")+'" onclick="pickSeg(this,\'pcSeg\')">'+n+' 人</button>';
       }).join("")+'</div>'+
+    '<label class="fld">機器人難度</label><div class="seg pc-seg" id="diffSeg">'+
+      BOT_DIFFICULTIES.map(function(d){
+        return '<button type="button" data-diff="'+d.id+'" class="'+
+          (d.id===normalizeDifficulty(client.homeBotDifficulty)?"on":"")+
+          '" onclick="pickSeg(this,\'diffSeg\')">'+d.name+'</button>';
+      }).join("")+'</div>'+
+    '<p class="muted small" id="diffNote" style="margin:8px 0 0">'+
+      esc(difficultyDesc(client.homeBotDifficulty))+
+      '（預設中等；公開房間可在準備室再改）</p>'+
     '<button class="btn primary home-btn" onclick="uiCreate()">建立公開房間（進準備室）</button>'+
-    '<button class="btn home-btn" id="soloBtn" onclick="uiSolo()">快速單人測試（你＋'+(homePc-1)+' 位機器人，直接開始）</button>'+
+    '<button class="btn home-btn" id="soloBtn" onclick="uiSolo()">快速單人測試（你＋'+(homePc-1)+' 位'+
+      difficultyName(client.homeBotDifficulty)+'機器人，直接開始）</button>'+
     '<p class="note">公開房間建立後先進準備室：你設定人數與機器人補位，大家都按「準備」後自動倒數 3 秒開始，不能跳過。<span id="soloNote">快速單人測試會用上方選的 '+homePc+' 人：你 1 人、不足的 '+(homePc-1)+' 位全部由機器人補位，直接開始、不需準備。</span>房間由你的裝置主持，對局時請保持頁面開啟；把頁面連結和房間碼傳給朋友即可。</p></div>'+
     '<div class="card"><h2>加入朋友的房間</h2>'+
     '<label class="fld" for="guestNameInput">你的名字</label>'+
@@ -1011,11 +1292,28 @@ function pickSeg(btn, segId){
     client.homePlayerCount = parseInt(btn.getAttribute("data-pc"),10) || 4;
     updateSoloLabel(client.homePlayerCount);
   }
+  if(segId === "diffSeg"){
+    client.homeBotDifficulty = normalizeDifficulty(btn.getAttribute("data-diff"));
+    var note = document.getElementById("diffNote");
+    if(note) note.textContent = difficultyDesc(client.homeBotDifficulty)+
+      "（預設中等；公開房間可在準備室再改）";
+    updateSoloLabel(client.homePlayerCount);
+  }
+}
+function segDiffVal(){
+  var seg = document.getElementById("diffSeg");
+  if(seg){
+    for(var i=0;i<seg.children.length;i++)
+      if(seg.children[i].classList.contains("on"))
+        return normalizeDifficulty(seg.children[i].getAttribute("data-diff"));
+  }
+  return normalizeDifficulty(client.homeBotDifficulty);
 }
 function updateSoloLabel(pc){
   pc = Math.max(2, Math.min(6, pc|0 || 4));
   var btn = document.getElementById("soloBtn");
-  if(btn) btn.textContent = "快速單人測試（你＋"+(pc-1)+" 位機器人，直接開始）";
+  if(btn) btn.textContent = "快速單人測試（你＋"+(pc-1)+" 位"+
+    difficultyName(client.homeBotDifficulty)+"機器人，直接開始）";
   var note = document.getElementById("soloNote");
   if(note) note.textContent = "快速單人測試會用上方選的 "+pc+" 人：你 1 人、不足的 "+
     (pc-1)+" 位全部由機器人補位，直接開始、不需準備。";
@@ -1040,7 +1338,9 @@ function uiCreate(){
   var name = readName("hostNameInput"); if(!name) return;
   var pc = segVal("pcSeg","data-pc",4);
   client.homePlayerCount = pc;
-  hostCreateRoom(name, {playerCount:pc, botCount:0});
+  client.homeBotDifficulty = segDiffVal();
+  hostCreateRoom(name, {playerCount:pc, botCount:0,
+    botDifficulty:client.homeBotDifficulty});
   broadcast();
 }
 function uiJoin(){
@@ -1052,7 +1352,7 @@ function uiJoin(){
 }
 function uiSolo(){
   var name = readName("hostNameInput"); if(!name) return;
-  quickSolo(name, segVal("pcSeg","data-pc",client.homePlayerCount||4));
+  quickSolo(name, segVal("pcSeg","data-pc",client.homePlayerCount||4), segDiffVal());
 }
 
 /* ================= 準備室 ================= */
@@ -1061,17 +1361,20 @@ function playersHtml(view, lobby){
     var badges = "";
     if(p.seatId === view.players[0].seatId && client.mode !== "solo") badges += '<span class="badge">房主</span>';
     if(p.seatId === client.mySeatId) badges += '<span class="badge">你</span>';
-    if(p.isBot) badges += '<span class="badge">機器人</span>';
+    if(p.isBot) badges += '<span class="badge">機器人·'+
+      difficultyName(view.settings && view.settings.botDifficulty)+'</span>';
     if(!lobby && p.seatId === view.startSeatId) badges += '<span class="badge start">起始</span>';
     if(lobby && !p.isBot)
       badges += p.ready ? '<span class="badge ready">已準備</span>'
                         : '<span class="badge">未準備</span>';
     var meta;
     if(lobby){
-      meta = p.isBot ? "機器人自動準備"
+      meta = p.isBot ? "機器人自動準備（難度："+
+          difficultyName(view.settings && view.settings.botDifficulty)+"）"
         : (p.connected ? '<span class="dot-on"></span>連線中' : '<span class="dot-off"></span>斷線');
     } else {
-      var status = p.isBot ? "機器人"
+      var status = p.isBot ? "機器人（"+
+          difficultyName(view.settings && view.settings.botDifficulty)+"）"
         : (p.connected ? '<span class="dot-on"></span>連線中'
                        : '<span class="dot-off"></span>斷線託管中');
       var fruits = FRUITS.map(function(f){
@@ -1103,7 +1406,8 @@ function renderLobby(view){
       '<div class="pmeta">把房間碼給朋友</div></div></div>';
   for(var b=0;b<view.settings.botCount;b++)
     emptySeats += '<div class="player seat-empty"><span class="pdot" style="background:#9e9e9e">機</span>'+
-      '<div class="grow"><span class="pname">機器人補位</span>'+
+      '<div class="grow"><span class="pname">機器人補位（'+
+        difficultyName(view.settings.botDifficulty)+'）</span>'+
       '<div class="pmeta">開局時自動加入</div></div></div>';
 
   var settingsHtml;
@@ -1119,11 +1423,21 @@ function renderLobby(view){
         return '<button type="button" class="'+(view.settings.botCount===n?"on":"")+
           '" onclick="uiSettings('+view.settings.playerCount+','+n+')">'+n+' 位</button>';
       }).join("")+'</div>'+
-    '<p class="muted small">真人座位 '+slots+' 位。改設定會重置全員準備。</p>';
+    '<label class="fld">機器人難度</label><div class="seg">'+
+      BOT_DIFFICULTIES.map(function(d){
+        return '<button type="button" class="'+
+          (normalizeDifficulty(view.settings.botDifficulty)===d.id?"on":"")+
+          '" onclick="uiSettings('+view.settings.playerCount+','+
+          view.settings.botCount+',\''+d.id+'\')">'+d.name+'</button>';
+      }).join("")+'</div>'+
+    '<p class="muted small">'+esc(difficultyDesc(view.settings.botDifficulty))+'</p>'+
+    '<p class="muted small">真人座位 '+slots+' 位，全房機器人共用同一難度。改設定會重置全員準備。</p>';
   } else {
     settingsHtml = '<p>玩家人數 <b>'+view.settings.playerCount+' 人</b> · 機器人補位 <b>'+
-      view.settings.botCount+' 位</b> · 真人座位 <b>'+slots+' 位</b></p>'+
-      '<p class="muted small">設定由房主調整。</p>';
+      view.settings.botCount+' 位</b> · 真人座位 <b>'+slots+' 位</b> · 機器人難度 <b>'+
+      difficultyName(view.settings.botDifficulty)+'</b></p>'+
+      '<p class="muted small">'+esc(difficultyDesc(view.settings.botDifficulty))+
+      '設定由房主調整。</p>';
   }
 
   var readyBtn = "";
@@ -1155,7 +1469,7 @@ function renderLobby(view){
     (isHost ? "關閉房間" : "離開房間")+'</button></div></div>'+
   rulesHtml();
 }
-function uiSettings(pc, bc){ hostUpdateSettings(pc, bc); }
+function uiSettings(pc, bc, diff){ hostUpdateSettings(pc, bc, diff); }
 
 /* ================= 對局畫面 ================= */
 function phaseTitle(view){
@@ -1221,11 +1535,14 @@ function actionBarHtml(view){
       ? '<button class="btn primary big" onclick="uiRematch()">再來一局（回準備室）</button>'
       : '<span class="muted">等房主決定是否再來一局。</span>';
   }
+  var diffLabel = view.settings.botCount>0
+    ? ' · 機器人難度：'+difficultyName(view.settings.botDifficulty) : '';
   var roomline = client.mode === "solo"
     ? '<div class="roomline"><span>快速單人測試 · 你＋'+view.settings.botCount+
-      ' 位機器人（共 '+view.settings.playerCount+' 人）</span></div>'
+      ' 位機器人（共 '+view.settings.playerCount+' 人）'+diffLabel+'</span></div>'
     : '<div class="roomline">房間碼 <span class="roomcode">'+esc(client.code)+'</span>'+
-      '<span>'+(client.mode==="host" ? "你是房主，保持頁面開啟" : "房主主持中")+'</span></div>';
+      '<span>'+(client.mode==="host" ? "你是房主，保持頁面開啟" : "房主主持中")+
+      diffLabel+'</span></div>';
   return '<div class="actionbar">'+roomline+
     '<div class="phase">'+phaseTitle(view)+'</div>'+
     '<div class="instr">'+instr+'</div>'+
@@ -1443,7 +1760,8 @@ function uiRematch(){
     /* solo 直接重開一局 */
     host.players.forEach(function(p){ p.ready = true; });
     var pc = Math.max(2, Math.min(6, host.settings.playerCount|0 || 4));
-    host.settings = {playerCount:pc, botCount:pc-1};
+    host.settings = {playerCount:pc, botCount:pc-1,
+      botDifficulty:normalizeDifficulty(host.settings.botDifficulty)};
     startGame();
   } else {
     hostAbortToLobby();
