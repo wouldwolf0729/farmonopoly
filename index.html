@@ -462,10 +462,10 @@ function difficultyName(d){
   return "中等";
 }
 var BOT_SPEEDS = [
-  {id:"xslow", name:"超慢（思考3倍）", factor:3},
-  {id:"slow", name:"慢（思考2倍）", factor:2},
-  {id:"medium", name:"中（思考1倍）", factor:1},
-  {id:"fast", name:"快（思考0.5倍）", factor:0.5}
+  {id:"xslow", name:"超慢", factor:6},
+  {id:"slow", name:"慢", factor:4},
+  {id:"medium", name:"中", factor:2},
+  {id:"fast", name:"快", factor:1}
 ];
 function normalizeSpeed(v){
   if(v==="normal"||v==="mid"||v===1||v==="1") v="medium";
@@ -475,12 +475,12 @@ function normalizeSpeed(v){
 function speedName(v){
   v = normalizeSpeed(v);
   for(var i=0;i<BOT_SPEEDS.length;i++) if(BOT_SPEEDS[i].id===v) return BOT_SPEEDS[i].name;
-  return "中（思考1倍）";
+  return "中";
 }
 function speedFactor(v){
   v = normalizeSpeed(v);
   for(var i=0;i<BOT_SPEEDS.length;i++) if(BOT_SPEEDS[i].id===v) return BOT_SPEEDS[i].factor;
-  return 1;
+  return 2;
 }
 function difficultyDesc(d){
   d = normalizeDifficulty(d);
@@ -2169,7 +2169,7 @@ function rulesHtml(){
   '<li><b>2. 翻開排序採集：</b>全部翻開，每塊版圖依數字由大到小排序（3 最先挑、1 最後），同數字維持放置先後。從最左邊版圖開始，依序每個果農挑走該版圖 1 個水果。每人每回合共得 3 個水果，保留累積。</li>'+
   '<li><b>3. 兌換任務卡：</b>由起始玩家開始順時針輪流，輪到自己可 PASS 或支付指定水果組合兌換 1 張公開任務卡得分，支付的水果丟回袋子，立即補 1 張維持公開數量。持續輪流直到連續所有人都 PASS（先 PASS 的人之後仍可兌換），回合結束。</li>'+
   '<li><b>4. 回合結束：</b>起始玩家換下一位，每塊版圖補滿 3 個水果，公開任務卡保留，重新擺放。</li>'+
-  '<li><b>機器人速度：</b>超慢（思考3倍）／慢（思考2倍）／中（思考1倍，預設）／快（思考0.5倍）四檔。快速單人測試區與準備室可選（房主改設定會重置全員準備），以中速為基準依倍率縮放思考時間。全真人對局不顯示機器人難度與速度。</li>'+
+  '<li><b>機器人速度：</b>超慢／慢／中（預設）／快四檔。快速單人測試區與準備室可選（房主改設定會重置全員準備），依所選速度縮放思考時間。全真人對局不顯示機器人難度與速度。</li>'+
   '<li><b>連線與接手：</b>切到背景或其他分頁不會被踢、不會顯示斷線，回來會自動同步最新狀態。房主斷線時其他玩家不會被迫退出：由最早加入的在線真人自動接手主持（座位與水果不變），其他人自動改連新房主，遊戲繼續。房間碼旁可複製房間碼或邀請連結（開啟自動帶入房間碼）。點任務卡的「說明」可看兌換效果，不影響出牌。下一局會清除上一場紀錄。</li>'+
   '<li><b>主題與筆記：</b>右上角可切換淺色主題（白底黑字）／深色主題（黑底白字），會記住你的選擇，從總站點進來也會沿用總站的主題。對局畫面下方有私人筆記欄，只有自己看得到，下一局會自動清除。</li>'+
   '<li><b>上一位行動與聊天室：</b>對局畫面上方會顯示上一位玩家做了什麼（擺放果農只寫放上哪塊果園，面朝下數字未翻開前不會寫出來），輪到你時也看得到。畫面下方有玩家聊天室，真人打字會即時同步給房間所有人，準備室也能聊；機器人不會發言，快速單人測試也能打字顯示。</li>'+
