@@ -6,23 +6,52 @@
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
 <title>小農巴菲特</title>
+<script>(function(){try{var q=new URLSearchParams(window.location.search).get("theme");var t=(q==="light"||q==="dark")?q:null;if(t){try{localStorage.setItem("bg-theme",t);}catch(e){}}else{try{t=localStorage.getItem("bg-theme");}catch(e){}}if(t!=="light"&&t!=="dark")t="light";document.documentElement.setAttribute("data-theme",t);document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.setAttribute("data-theme","light");}})();</script>
 <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --bg:#eef6e9; --panel:#ffffff; --panel2:#f4faef; --ink:#1a2b16; --muted:#43573f;
-    --line:#cfe0c4; --green:#2e7d32; --green-d:#1b5e20; --green-soft:#dff0d8;
-    --amber:#f59e0b; --red:#c62828; --shadow:0 2px 10px rgba(27,70,30,.10);
-    --sticky-bg:rgba(255,255,255,.96);
+  :root, html[data-theme="light"]{
+    color-scheme:light;
+    --bg:#ffffff; --panel:#ffffff; --panel2:#f2f7ee; --ink:#111111; --muted:#3d4a38;
+    --line:#b9cdb0; --green:#2e7d32; --green-d:#14532d; --green-soft:#e2f0da;
+    --amber:#f59e0b; --red:#b71c1c; --shadow:0 2px 10px rgba(27,70,30,.12);
+    --sticky-bg:#ffffff; --on-green:#ffffff;
+    --err-bg:#fdecea; --err-ink:#8e1414; --err-line:#f3b8b3;
+    --banner1:#e8f4df; --banner2:#cfe8bd; --banner-ink:#10240f; --banner-sub:#2c4429;
+    --table1:#ffffff; --table2:#eef6e6; --table3:#e2f0da;
+    --table-ink:#111111; --table-muted:#33402e;
+    --status-bg:#ffffff; --hand-bg:#f2f7ee;
+    --msg-bg:#fff3c4; --msg-ink:#2b1d00;
+    --pill-bg:#ffffff; --pill-ink:#111111; --pill-desc:#43573f; --pill-border:#c98a00;
+    --pill-primary-bg:#ffd54f; --pill-primary-ink:#2b1d00;
+    --player-me:rgba(46,125,50,.13); --turn-bg:rgba(245,158,11,.20);
+    --badge-ink:#33402e; --badge-line:#7d9c72;
+    --accent-ink:#14532d; --round-bg:#111111; --round-num:#ffd54f;
+    --score-bg:#111111; --score-ink:#ffffff; --score-sub:#ffd54f;
+    --farmer-pick-bg:rgba(46,125,50,.10);
+    --myfruit-bg:#ffffff; --myfruit-ink:#111111;
   }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg:#12200f; --panel:#1c2f18; --panel2:#243a1e; --ink:#f2f8ec; --muted:#c3d6b8;
-      --line:#38502f; --green:#66bb6a; --green-d:#a5d6a7; --green-soft:#2c4a26;
-      --amber:#ffb300; --red:#ef9a9a; --shadow:0 2px 10px rgba(0,0,0,.4);
-      --sticky-bg:rgba(28,47,24,.97);
-    }
+  html[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#070d07; --panel:#142114; --panel2:#1c2e1b; --ink:#ffffff; --muted:#d3e2c9;
+    --line:#3d5738; --green:#2e7d32; --green-d:#a5d6a7; --green-soft:#24401f;
+    --amber:#ffb300; --red:#ff9e9e; --shadow:0 2px 10px rgba(0,0,0,.5);
+    --sticky-bg:#142114; --on-green:#ffffff;
+    --err-bg:#3d1a1a; --err-ink:#ffcdd2; --err-line:#6d2b2b;
+    --banner1:#14532d; --banner2:#1b5e20; --banner-ink:#ffffff; --banner-sub:#eaf4e2;
+    --table1:#12240f; --table2:#0d1c0b; --table3:#08130a;
+    --table-ink:#ffffff; --table-muted:#d7e8cb;
+    --status-bg:#0a1609; --hand-bg:#0a1609;
+    --msg-bg:#3a2f05; --msg-ink:#fff3c4;
+    --pill-bg:#1c2e1b; --pill-ink:#ffffff; --pill-desc:#d3e2c9; --pill-border:#ffd54f;
+    --pill-primary-bg:#ffd54f; --pill-primary-ink:#2b1d00;
+    --player-me:rgba(255,255,255,.14); --turn-bg:rgba(255,213,79,.18);
+    --badge-ink:#eaf4e2; --badge-line:#7d9c72;
+    --accent-ink:#ffd54f; --round-bg:#000000; --round-num:#ffd54f;
+    --score-bg:#000000; --score-ink:#ffffff; --score-sub:#ffd54f;
+    --farmer-pick-bg:rgba(255,255,255,.12);
+    --myfruit-bg:#1c2e1b; --myfruit-ink:#ffffff;
   }
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -31,7 +60,7 @@
     padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
   button,input,select,summary{min-height:2.25rem;font:inherit}
   button{cursor:pointer}
-  .wrap{max-width:1080px;margin:0 auto;padding:12px 12px 40px}
+  .wrap{max-width:1180px;margin:0 auto;padding:10px 12px 40px}
   h1,h2,h3{font-family:"Noto Serif TC",serif;margin:0}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;
     box-shadow:var(--shadow);padding:16px;margin-top:14px}
@@ -40,13 +69,14 @@
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
     border:1.5px solid var(--green);background:var(--panel);color:var(--green-d);
     border-radius:12px;padding:9px 16px;font-weight:700;font-size:1rem;min-height:44px}
-  .btn.primary{background:var(--green);color:#fff}
-  @media (prefers-color-scheme: dark){.btn.primary{color:#0e1c0b}}
+  .btn.primary{background:var(--green);color:var(--on-green)}
   .btn.danger{border-color:var(--red);color:var(--red)}
   .btn:disabled{opacity:.45;cursor:not-allowed}
   .btn.big{font-size:1.15rem;padding:13px 26px;border-radius:14px}
-  input[type=text]{width:100%;padding:11px 13px;border:1.5px solid var(--line);
+  input[type=text],textarea{width:100%;padding:11px 13px;border:1.5px solid var(--line);
     border-radius:12px;background:var(--panel2);color:var(--ink);font-size:1.05rem;min-height:48px}
+  textarea{font:inherit;line-height:1.6;resize:vertical;min-height:96px}
+  input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
   label.fld{display:block;font-weight:700;margin:12px 0 6px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .grow{flex:1 1 auto;min-width:0}
@@ -55,14 +85,13 @@
   .hero{text-align:center;padding:26px 10px 4px}
   .hero h1{font-size:2.4rem;letter-spacing:.06em;color:var(--green-d)}
   .hero p{color:var(--muted);margin:8px 0 0}
-  .banner{margin-top:6px;border-radius:18px;color:#fff;padding:24px 26px 26px;
-    background:
-      repeating-linear-gradient(178deg,rgba(255,255,255,.05) 0 2px,transparent 2px 26px),
-      linear-gradient(120deg,#14532d 0%,#1b5e20 55%,#2e7d32 100%);
+  .banner{margin-top:6px;border-radius:18px;color:var(--banner-ink);padding:24px 26px 26px;
+    border:1px solid var(--line);
+    background:linear-gradient(120deg,var(--banner1) 0%,var(--banner2) 100%);
     box-shadow:var(--shadow);display:flex;gap:16px;align-items:center}
   .banner .banner-text{flex:1 1 auto;min-width:0}
   .banner h1{font-size:2.35rem;letter-spacing:.22em;line-height:1.2}
-  .banner p{margin:10px 0 0;line-height:1.7;font-size:1rem;color:rgba(255,255,255,.92)}
+  .banner p{margin:10px 0 0;line-height:1.7;font-size:1rem;color:var(--banner-sub)}
   .banner .fruits{flex:0 0 auto;display:flex;gap:4px}
   @media(max-width:640px){.banner{padding:20px}.banner h1{font-size:1.9rem}
     .banner .fruits{display:none}}
@@ -77,22 +106,20 @@
   .seg.pc-seg{display:flex;gap:10px;border:none;overflow:visible;width:100%}
   .seg.pc-seg button{flex:1 1 0;background:var(--panel2);border:1.5px solid var(--line);
     border-radius:11px;color:var(--ink);padding:11px 4px;font-size:1.05rem;min-width:0}
-  .seg.pc-seg button.on{background:var(--green);border-color:var(--green);color:#fff}
-  @media (prefers-color-scheme: dark){.seg.pc-seg button.on{color:#0e1c0b}}
+  .seg.pc-seg button.on{background:var(--green);border-color:var(--green);color:var(--on-green)}
   .code-input{text-transform:uppercase;letter-spacing:.3em;font-weight:900}
   .code-input::placeholder{letter-spacing:normal;font-weight:400}
-  .err{background:#fdecea;color:#8e1414;border:1px solid #f3b8b3;border-radius:12px;
+  .err{background:var(--err-bg);color:var(--err-ink);border:1px solid var(--err-line);border-radius:12px;
     padding:10px 14px;margin-top:12px;font-weight:600}
-  @media (prefers-color-scheme: dark){.err{background:#3d1a1a;color:#ffcdd2;border-color:#6d2b2b}}
 
   /* sticky action bar */
-  .actionbar{position:sticky;top:0;z-index:50;background:var(--sticky-bg);
+  .actionbar{position:relative;background:var(--sticky-bg);
     border:1px solid var(--line);border-radius:0 0 16px 16px;box-shadow:var(--shadow);
     padding:10px 14px 12px;margin:0 -2px}
   .actionbar .phase{font-family:"Noto Serif TC",serif;font-weight:900;font-size:1.12rem;color:var(--green-d)}
   .actionbar .instr{margin-top:3px;line-height:1.5}
   .actionbar .controls{margin-top:9px;display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-  .roomline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.85rem;color:var(--muted);margin-bottom:4px;padding-right:172px;min-height:26px}
+  .roomline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.85rem;color:var(--muted);margin-bottom:4px;min-height:26px}
   .roomcode{font-weight:900;letter-spacing:.18em;color:var(--ink);background:var(--green-soft);
     border-radius:8px;padding:2px 9px;font-size:.95rem}
   .farmer-pick{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
@@ -104,7 +131,7 @@
   .countdown{font-size:1.6rem;font-weight:900;color:var(--green-d)}
 
   /* orchard boards */
-  .boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px}
   .board{border:2px solid var(--line);border-radius:16px;background:var(--panel2);
     padding:10px 8px 12px;text-align:center;position:relative;overflow:hidden}
   .board::before{content:"";position:absolute;inset:0 0 auto 0;height:34px;
@@ -116,27 +143,30 @@
   .board.active{border-color:var(--amber);box-shadow:0 0 0 3px rgba(245,158,11,.35)}
   .board .bname{position:relative;font-weight:900;font-size:.9rem;color:var(--green-d);margin-bottom:4px}
   .board .bfruits{position:relative;display:flex;justify-content:center;gap:5px;min-height:46px;align-items:center}
-  .fruit-slot{width:44px;height:44px;border-radius:12px;background:var(--panel);
+  .fruit-slot{width:clamp(34px,29%,44px);aspect-ratio:1;border-radius:12px;background:var(--panel);
     border:1.5px dashed var(--line);display:inline-flex;align-items:center;justify-content:center;padding:0}
+  .fruit-slot svg{max-width:86%;height:auto}
   button.fruit-slot{cursor:pointer;border:2px solid var(--amber);background:var(--panel)}
   button.fruit-slot:hover{transform:scale(1.08)}
   .fruit-slot.empty{opacity:.45}
   .slots{position:relative;display:flex;justify-content:center;gap:8px;margin-top:10px}
-  .slot{width:46px;height:46px;border-radius:50%;border:2px dashed var(--line);
+  .slot{width:clamp(36px,29%,46px);aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);
     display:inline-flex;align-items:center;justify-content:center;color:var(--muted);font-size:1.1rem;background:var(--panel)}
-  .token{width:46px;height:46px;border-radius:50%;color:#fff;font-weight:900;font-size:1.2rem;
+  .token{width:clamp(36px,29%,46px);aspect-ratio:1;border-radius:50%;color:#fff;font-weight:900;font-size:1.2rem;
     display:inline-flex;align-items:center;justify-content:center;position:relative;
     box-shadow:0 2px 6px rgba(0,0,0,.3);border:2.5px solid rgba(255,255,255,.85)}
   .token.hidden-num{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.22) 0 5px,transparent 5px 10px)}
   .token.mine{outline:2.5px dashed var(--ink);outline-offset:2px}
   .token.current{box-shadow:0 0 0 4px rgba(245,158,11,.75),0 2px 6px rgba(0,0,0,.3)}
-  .token .who{position:absolute;bottom:-15px;left:50%;transform:translateX(-50%);
-    font-size:.62rem;font-weight:700;color:var(--muted);white-space:nowrap;max-width:64px;overflow:hidden;text-overflow:ellipsis}
-  .board .slots{padding-bottom:16px}
-  .pick-order{position:relative;font-size:.78rem;color:var(--muted);margin-top:2px;min-height:1em}
+  .token .who{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);
+    font-size:.68rem;font-weight:700;color:var(--muted);width:76px;text-align:center;
+    line-height:1.2;overflow-wrap:anywhere}
+  .board .slots{padding-bottom:34px}
+  .pick-order{position:relative;font-size:.8rem;color:var(--muted);margin-top:2px;min-height:1em;
+    line-height:1.5;overflow-wrap:anywhere}
 
   /* missions */
-  .missions{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:11px}
+  .missions{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:11px;padding-top:4px}
   .mission{border:2px solid var(--line);border-radius:14px;background:var(--panel2);
     padding:10px;text-align:center;position:relative}
   .mission .score{position:absolute;top:-11px;left:50%;transform:translateX(-50%);
@@ -159,7 +189,9 @@
   .pdot{width:38px;height:38px;border-radius:50%;color:#fff;font-weight:900;flex:0 0 auto;
     display:inline-flex;align-items:center;justify-content:center;font-size:1rem;
     border:2px solid rgba(255,255,255,.85);box-shadow:0 1px 4px rgba(0,0,0,.3)}
-  .pname{font-weight:800}
+  .pname{font-weight:800;overflow-wrap:anywhere}
+  .pmeta{overflow-wrap:anywhere}
+  .log{overflow-wrap:anywhere}
   .badge{display:inline-block;font-size:.72rem;font-weight:800;border:1.5px solid var(--line);
     border-radius:999px;padding:1px 8px;margin-left:5px;color:var(--muted);vertical-align:2px}
   .badge.ready{border-color:var(--green);color:var(--green-d);background:var(--green-soft)}
@@ -182,11 +214,9 @@
   .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;flex-wrap:wrap}
   .seg button{border:none;background:var(--panel);color:var(--muted);font-weight:800;
     padding:9px 14px;min-height:44px;min-width:48px}
-  .seg button.on{background:var(--green);color:#fff}
-  @media (prefers-color-scheme: dark){.seg button.on{color:#0e1c0b}}
-  .step-tag{display:inline-block;background:var(--green);color:#fff;font-weight:900;
+  .seg button.on{background:var(--green);color:var(--on-green)}
+  .step-tag{display:inline-block;background:var(--green);color:var(--on-green);font-weight:900;
     border-radius:8px;padding:2px 10px;font-size:.85rem;margin-right:8px}
-  @media (prefers-color-scheme: dark){.step-tag{color:#0e1c0b}}
   .seat-empty{opacity:.55}
   .notice{background:var(--green-soft);color:var(--green-d);border:1px solid var(--line);
     border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:700}
@@ -196,99 +226,95 @@
   .confirm-overlay[hidden]{display:none!important}
   .confirm-box{background:var(--panel);color:var(--ink);border:1px solid var(--line);
     border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-width:420px;width:100%;
-    padding:22px}
+    padding:22px;max-height:calc(100dvh - 36px);overflow:auto}
   .confirm-box h2{font-size:1.3rem;margin-bottom:10px}
   .confirm-box p{line-height:1.7;margin:0 0 18px;color:var(--muted)}
   .confirm-actions{display:flex;gap:10px;flex-wrap:wrap}
   .confirm-actions .btn{flex:1 1 140px}
   /* SCOUT 式牌桌版面 */
-  .table{margin-top:10px;border-radius:20px;padding:14px;color:#f2f8ec;
-    background:
-      radial-gradient(circle at 18% 8%,rgba(255,213,79,.20),transparent 34%),
-      radial-gradient(circle at 85% 90%,rgba(129,199,132,.22),transparent 38%),
-      linear-gradient(145deg,#1b5e20 0%,#14532d 55%,#0f3d1e 100%);
+  .table{margin-top:10px;border-radius:20px;padding:14px;color:var(--table-ink);
+    border:1px solid var(--line);
+    background:linear-gradient(145deg,var(--table1) 0%,var(--table2) 55%,var(--table3) 100%);
     box-shadow:var(--shadow)}
-  .statusbar{display:flex;gap:12px;align-items:stretch;background:rgba(6,26,10,.82);
-    border-radius:16px;padding:12px 14px}
-  .round-badge{flex:0 0 auto;background:#081a0b;border-radius:13px;color:#fff;
+  .statusbar{display:flex;gap:12px;align-items:stretch;background:var(--status-bg);
+    border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+  .round-badge{flex:0 0 auto;background:var(--round-bg);border-radius:13px;color:#fff;
     text-align:center;padding:8px 14px;display:flex;flex-direction:column;justify-content:center}
   .round-badge .rb-label{font-size:.78rem;font-weight:700;letter-spacing:.2em}
-  .round-badge .rb-num{font-size:1.7rem;font-weight:900;line-height:1.1;color:#ffd54f}
-  .status-main{flex:1 1 auto;min-width:0;padding-right:168px}
+  .round-badge .rb-num{font-size:1.7rem;font-weight:900;line-height:1.1;color:var(--round-num)}
+  .status-main{flex:1 1 auto;min-width:0}
   .status-main .phase{font-family:"Noto Serif TC",serif;font-weight:900;
-    font-size:1.22rem;color:#ffd54f}
-  .status-main .instr{margin-top:4px;line-height:1.55;color:#f2f8ec}
+    font-size:1.22rem;color:var(--accent-ink);overflow-wrap:anywhere}
+  .status-main .instr{margin-top:4px;line-height:1.55;color:var(--table-ink);overflow-wrap:anywhere}
   .roomline2{display:flex;gap:7px;flex-wrap:wrap;align-items:center;
-    font-size:.84rem;color:#d7e8cb;margin-top:5px}
-  .roomline2 .roomcode{background:#dff0d8;color:#14532d}
+    font-size:.84rem;color:var(--table-muted);margin-top:5px}
+  .roomline2 .roomcode{background:var(--green-soft);color:var(--green-d)}
   .table-grid{display:grid;gap:14px;margin-top:14px;
     grid-template-columns:252px minmax(0,1fr) 232px;
     grid-template-areas:"players center actions"}
   .players-col{grid-area:players;min-width:0}
   .center-col{grid-area:center;min-width:0}
   .actions-col{grid-area:actions;min-width:0;display:flex;flex-direction:column;gap:11px}
-  .msg-bubble{background:#fff8e1;color:#3a2703;border-radius:999px;
+  .msg-bubble{background:var(--msg-bg);color:var(--msg-ink);border-radius:18px;overflow-wrap:anywhere;
     padding:9px 18px;font-weight:800;text-align:center;line-height:1.5;
     box-shadow:0 2px 8px rgba(0,0,0,.25);margin:0 auto 13px;max-width:560px}
-  .center-col h2{color:#fff;font-size:1.08rem;margin:14px 0 9px}
+  .center-col h2{color:var(--table-ink);font-size:1.08rem;margin:14px 0 9px}
   .center-col h2:first-of-type{margin-top:2px}
-  .center-col .muted{color:#d7e8cb}
+  .center-col .muted{color:var(--table-muted)}
   .table .player{border-radius:14px}
-  .table .player+.player{border-top:1px solid rgba(255,255,255,.18)}
-  .table .player.me{background:rgba(255,255,255,.15)}
-  .table .player.turn{outline:3px solid #ffd54f;outline-offset:-3px;background:rgba(255,213,79,.16)}
-  .table .player.me .pname{color:#ffd54f}
-  .table .pname{color:#fff}
-  .table .pmeta{color:#d7e8cb}
-  .table .pmeta .fcount{color:#fff}
-  .table .badge{color:#eaf4e2;border-color:rgba(255,255,255,.55)}
-  .table .badge.ready{background:#dff0d8;color:#1b5e20;border-color:#dff0d8}
+  .table .player+.player{border-top:1px solid var(--line)}
+  .table .player.me{background:var(--player-me)}
+  .table .player.turn{outline:3px solid var(--amber);outline-offset:-3px;background:var(--turn-bg)}
+  .table .player.me .pname{color:var(--accent-ink)}
+  .table .pname{color:var(--table-ink)}
+  .table .pmeta{color:var(--table-muted)}
+  .table .pmeta .fcount{color:var(--table-ink)}
+  .table .badge{color:var(--badge-ink);border-color:var(--badge-line)}
+  .table .badge.ready{background:var(--green-soft);color:var(--green-d);border-color:var(--green-soft)}
   .table .badge.start{background:#f59e0b;color:#3a2703;border-color:#f59e0b}
-  .score-pill{display:inline-flex;align-items:center;gap:6px;background:#111;
-    color:#fff;border-radius:999px;padding:3px 13px;font-weight:900;
-    font-size:.92rem;margin-left:8px;vertical-align:2px;white-space:nowrap}
-  .score-pill .sp-sub{color:#ffd54f;font-size:.8rem}
+  .score-pill{display:inline-flex;align-items:center;gap:6px;background:var(--score-bg);
+    color:var(--score-ink);border-radius:999px;padding:3px 13px;font-weight:900;
+    font-size:.92rem;margin-left:8px;vertical-align:2px;max-width:100%;flex-wrap:wrap}
+  .score-pill .sp-sub{color:var(--score-sub);font-size:.8rem}
   .action-pill{display:flex;gap:11px;align-items:center;text-align:left;width:100%;
-    background:#fff8e1;color:#26331c;border:3px solid #ffd54f;border-radius:999px;
-    padding:12px 18px;box-shadow:0 3px 10px rgba(0,0,0,.28)}
+    background:var(--pill-bg);color:var(--pill-ink);border:3px solid var(--pill-border);border-radius:22px;
+    padding:12px 16px;box-shadow:var(--shadow)}
+  .action-pill>span:last-child{min-width:0;overflow-wrap:anywhere}
   .action-pill .ap-icon{flex:0 0 auto;width:42px;height:42px;border-radius:12px;
     background:#2e7d32;color:#fff;font-weight:900;font-size:1.05rem;
     display:inline-flex;align-items:center;justify-content:center}
   .action-pill .ap-title{font-weight:900;font-size:1.08rem;line-height:1.25}
-  .action-pill .ap-desc{font-size:.82rem;color:#5d6b52;line-height:1.4;margin-top:2px}
-  .action-pill.primary{background:#ffd54f;border-color:#fff3c4;color:#3a2703}
+  .action-pill .ap-desc{font-size:.85rem;color:var(--pill-desc);line-height:1.45;margin-top:2px}
+  .action-pill.primary{background:var(--pill-primary-bg);border-color:var(--pill-border);color:var(--pill-primary-ink)}
+  .action-pill.primary .ap-desc{color:var(--pill-primary-ink)}
   .action-pill:disabled{opacity:.75;cursor:default}
-  .actions-col .farmer-pick{justify-content:center;background:rgba(255,255,255,.12);
+  .actions-col .farmer-pick{justify-content:center;background:var(--farmer-pick-bg);
     border-radius:16px;padding:12px}
-  .hand-area{margin-top:14px;background:rgba(6,26,10,.72);border-radius:18px;
+  .hand-area{margin-top:14px;background:var(--hand-bg);border:1px solid var(--line);border-radius:18px;
     padding:15px 16px 17px;text-align:center}
-  .hand-area h2{color:#fff;font-size:1.12rem}
+  .hand-area h2{color:var(--table-ink);font-size:1.12rem}
   .hand-area .myfruits{justify-content:center;margin-top:11px}
-  .hand-area .myfruit{background:rgba(255,255,255,.94);color:#21331c;
-    border-radius:14px;padding:9px 6px 7px;min-width:66px}
-  .hand-area .muted{color:#d7e8cb}
-  .table .winner-banner .big{color:#ffd54f}
-  .table .winner-banner .muted{color:#d7e8cb}
-  .table .notice{background:#dff0d8;color:#14532d}
+  .hand-area .myfruit{background:var(--myfruit-bg);color:var(--myfruit-ink);
+    border:1px solid var(--line);border-radius:14px;padding:9px 6px 7px;min-width:66px}
+  .hand-area .muted{color:var(--table-muted)}
+  .table .winner-banner .big{color:var(--accent-ink)}
+  .table .winner-banner .muted{color:var(--table-muted)}
+  .table .notice{background:var(--green-soft);color:var(--green-d)}
   @media(max-width:980px){
     .table-grid{grid-template-columns:210px minmax(0,1fr) 200px}
   }
   @media(max-width:760px){
     .table{padding:10px;border-radius:16px}
     .table-grid{grid-template-columns:minmax(0,1fr);
-      grid-template-areas:"players" "actions" "center"}
-    .statusbar{padding-top:46px}
-    .status-main{padding-right:0}
-    .actionbar{padding-top:46px}
-    .roomline{padding-right:0}
+      grid-template-areas:"actions" "center" "players"}
     .status-main .phase{font-size:1.05rem}
     .round-badge{padding:6px 10px}
     .round-badge .rb-num{font-size:1.35rem}
-    .hand-area .myfruit{min-width:56px;flex:1 1 52px}
+    .hand-area .myfruit{min-width:56px;flex:0 1 64px}
   }
   /* 右上角最小化中止/離開 */
-  .top-actions{position:fixed;z-index:120;display:flex;gap:6px;
-    top:max(8px,env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px))}
+  .top-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;
+    align-items:center;margin:0 0 8px;min-height:32px}
   .mini-btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
     border-radius:999px;padding:3px 11px;font-size:.78rem;font-weight:700;
     min-height:30px;line-height:1.2;box-shadow:var(--shadow)}
@@ -316,9 +342,8 @@
   @media(max-width:640px){
     .wrap{padding:8px 8px 36px}
     .card{padding:13px 11px;border-radius:14px}
-    .boards{grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:9px}
-    .missions{grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px}
-    .roomline{padding-right:158px}
+    .boards{grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px}
+    .missions{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
     .actionbar{padding:9px 10px 11px}
     .home-btn{width:100%;justify-content:center;text-align:center}
     .seg button{padding:9px 10px}
@@ -326,6 +351,15 @@
     .btn.big{max-width:100%}
     .player{padding:9px 4px}
     .myfruit{min-width:52px}
+  }
+  @media (max-height:520px){
+    .wrap{padding-top:6px;padding-bottom:24px}
+    .banner{padding:14px 18px}.banner h1{font-size:1.7rem}
+    .banner p{margin-top:6px;line-height:1.5}
+    .table{padding:10px}.statusbar{padding:9px 12px}
+    .hand-area{padding:10px 12px 12px}
+    .card{padding:12px;margin-top:10px}
+    .hero{padding:12px 10px 2px}
   }
   @media (prefers-reduced-motion: no-preference){
     .board,.mission,.farmer-btn{transition:transform .12s ease,border-color .12s ease}
@@ -461,7 +495,7 @@ var client = {
   recovering: false, recoveryStart: 0, recoveryTimer: null, attemptTimer: null,
   pingTimer: null, hostCheckTimer: null, disconnectTimers: {},
   migrationTimer: null, intentionalLeave: false, lastHostSeatId: null,
-  prefillCode: "", toastTimer: null, noticeTimer: null
+  prefillCode: "", toastTimer: null, noticeTimer: null, note: "", _notePhase: null
 };
 try{
   var _roomParam = new URLSearchParams(window.location.search).get("room") || "";
@@ -507,7 +541,7 @@ function humanSlots(G){ return G.settings.playerCount - G.settings.botCount; }
 function humans(G){ return G.players.filter(function(p){return !p.isBot;}); }
 
 function hostCreateRoom(name, settings){
-  client.mode = "host"; client.myName = name; client.error = "";
+  client.mode = "host"; client.myName = name; client.error = ""; client.note = "";
   host = newHostState(settings);
   host.hostSeatId = "s1";
   var me = makePlayer("s1", name, false);
@@ -720,6 +754,7 @@ function stopCountdown(){
 function startGame(){
   var G = host;
   G.log = [];                 /* 下一局清除上一場紀錄/筆記 */
+  client.note = "";
   client.selectedFarmer = null;
   closeCardInfo();
   /* 補機器人座位 */
@@ -941,7 +976,7 @@ function hostAbortToLobby(){
   G.phase = "lobby"; G.boards = []; G.missionsOpen = []; G.deck = []; G.bag = [];
   G.turnSeatId = null; G.winners = []; G.round = 0;
   G.startIdx = 0; G.placeSeq = 0; G.harvestQueue = []; G.harvestIdx = 0;
-  G.passStreak = 0; client.selectedFarmer = null;
+  G.passStreak = 0; client.selectedFarmer = null; client.note = "";
   G.log = []; closeCardInfo();
   log(G, "房主中止對局，回到準備室。");
   broadcast();
@@ -1460,7 +1495,7 @@ function sanitizeSnapshot(snap){
 function guestJoin(name, code){
   client.mode = "guest"; client.myName = name; client.code = code;
   client.error = ""; client.notice = ""; client.joining = true;
-  client.everJoined = false; client.recovering = false;
+  client.everJoined = false; client.recovering = false; client.note = "";
   client.intentionalLeave = false;
   render();
   if(typeof Peer === "undefined"){
@@ -1748,9 +1783,9 @@ function leaveRoom(){
   client.mode = null; client.view = null; client.mySeatId = null;
   client.conns = {}; client.hostConn = null; client.peer = null;
   client.code = ""; client.error = ""; client.notice = "";
-  client.selectedFarmer = null; client.snapshot = null;
+  client.selectedFarmer = null; client.snapshot = null; client.note = "";
   client.everJoined = false; client.recovering = false;
-  client.lastHostSeatId = null;
+  client.lastHostSeatId = null; client._notePhase = null;
   render();
 }
 function quickSolo(name, playerCount, botDifficulty, botSpeed){
@@ -1800,20 +1835,47 @@ function render(){
     try{ window.scrollTo(0,0); }catch(e){}
   }
   lastPhaseKey = key;
-  if(!client.mode || !client.view && client.mode !== "guest" && !host){
-    renderHome(); return;
+  /* 筆記：回到準備室或新一局開始時清除上一場筆記（客人端也適用） */
+  var phase = client.view ? client.view.phase : null;
+  if(phase && client._notePhase && phase !== client._notePhase &&
+     (phase === "lobby" ||
+      (phase === "place" && (client._notePhase === "lobby" || client._notePhase === "over")))){
+    client.note = "";
   }
-  if(client.mode === "guest" && !client.view){
-    app.innerHTML = '<div class="hero"><h1>小農巴菲特</h1><p>'+
+  if(phase) client._notePhase = phase;
+  /* 重繪時保留正在輸入的欄位（筆記/名字/房間碼）的內容、焦點與游標 */
+  var keep = null, ae = document.activeElement;
+  if(ae && ae.id && ["privateNote","hostNameInput","guestNameInput","codeInput"].indexOf(ae.id) >= 0){
+    keep = { id: ae.id, value: ae.value,
+      start: (typeof ae.selectionStart === "number") ? ae.selectionStart : null,
+      end: (typeof ae.selectionEnd === "number") ? ae.selectionEnd : null };
+    if(ae.id === "privateNote") client.note = ae.value;
+  }
+  if(!client.mode || !client.view && client.mode !== "guest" && !host){
+    renderHome();
+  } else if(client.mode === "guest" && !client.view){
+    app.innerHTML = topActionsHtml(null) + '<div class="hero"><h1>小農巴菲特</h1><p>'+
       (client.joining ? "正在加入房間 "+esc(client.code)+" …" : "連線中…")+
       '</p></div>' + noticeHtml() + errHtml() +
       '<div class="card" style="text-align:center"><button class="btn" onclick="leaveRoom()">返回首頁</button></div>';
-    return;
+  } else if(!client.view){
+    renderHome();
+  } else if(client.view.phase === "lobby"){
+    renderLobby(client.view);
+  } else {
+    renderGame(client.view);
   }
-  var view = client.view;
-  if(!view){ renderHome(); return; }
-  if(view.phase === "lobby") renderLobby(view);
-  else renderGame(view);
+  if(keep){
+    var el = document.getElementById(keep.id);
+    if(el){
+      if(el.value !== keep.value) el.value = keep.value;
+      try{
+        el.focus();
+        if(keep.start !== null && el.setSelectionRange)
+          el.setSelectionRange(keep.start, keep.end);
+      }catch(e){}
+    }
+  }
 }
 function errHtml(){
   return client.error ? '<div class="err">'+esc(client.error)+'</div>' : "";
@@ -1821,12 +1883,38 @@ function errHtml(){
 function noticeHtml(){
   return client.notice ? '<div class="notice">'+esc(client.notice)+'</div>' : "";
 }
+function currentTheme(){
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+}
+function themeBtnHtml(){
+  var dark = currentTheme() === "dark";
+  return '<button type="button" class="mini-btn theme-btn" onclick="toggleTheme()" '+
+    'aria-label="切換淺色／深色主題">'+(dark ? "淺色主題" : "深色主題")+'</button>';
+}
+function toggleTheme(){
+  var next = currentTheme() === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  document.documentElement.style.colorScheme = next;
+  try{ localStorage.setItem("bg-theme", next); }catch(e){}
+  var btns = document.querySelectorAll(".theme-btn");
+  Array.prototype.forEach.call(btns, function(b){
+    b.textContent = next === "dark" ? "淺色主題" : "深色主題";
+  });
+}
 function topActionsHtml(view){
-  var abort = "";
-  if((client.mode==="host" || client.mode==="solo") && view && view.phase!=="lobby" && view.phase!=="over")
-    abort = '<button type="button" class="mini-btn danger" onclick="uiAbort()">中止遊戲</button>';
-  return '<div class="top-actions">'+abort+
-    '<button type="button" class="mini-btn" onclick="uiLeave()">離開房間</button></div>';
+  var abort = "", leave = "";
+  if(view){
+    if((client.mode==="host" || client.mode==="solo") && view.phase!=="lobby" && view.phase!=="over")
+      abort = '<button type="button" class="mini-btn danger" onclick="uiAbort()">中止遊戲</button>';
+    leave = '<button type="button" class="mini-btn" onclick="uiLeave()">離開房間</button>';
+  }
+  return '<div class="top-actions">'+themeBtnHtml()+abort+leave+'</div>';
+}
+function noteHtml(){
+  return '<div class="card"><h2>我的筆記</h2>'+
+    '<label class="fld" for="privateNote" style="margin-top:0">私人筆記（只有自己看得到，下一局自動清除）</label>'+
+    '<textarea id="privateNote" rows="4" placeholder="在這裡打自己的筆記，例如：誰拿了什麼水果、想兌換哪張任務卡…" '+
+    'oninput="client.note=this.value">'+esc(client.note || "")+'</textarea></div>';
 }
 function copyBtnsHtml(){
   if(client.mode==="solo" || !client.code) return "";
@@ -1913,6 +2001,7 @@ function rulesHtml(){
   '<li><b>4. 回合結束：</b>起始玩家換下一位，每塊版圖補滿 3 個水果，公開任務卡保留，重新擺放。</li>'+
   '<li><b>機器人速度：</b>慢／中／快三檔，預設中。快速單人測試區與準備室可選（房主改設定會重置全員準備），慢約 2 倍延遲、快約 0.4 倍延遲。全真人對局不顯示機器人難度與速度。</li>'+
   '<li><b>連線與接手：</b>切到背景或其他分頁不會被踢、不會顯示斷線，回來會自動同步最新狀態。房主斷線時其他玩家不會被迫退出：由最早加入的在線真人自動接手主持（座位與水果不變），其他人自動改連新房主，遊戲繼續。房間碼旁可複製房間碼或邀請連結（開啟自動帶入房間碼）。點任務卡的「說明」可看兌換效果，不影響出牌。下一局會清除上一場紀錄。</li>'+
+  '<li><b>主題與筆記：</b>右上角可切換淺色主題（白底黑字）／深色主題（黑底白字），會記住你的選擇，從總站點進來也會沿用總站的主題。對局畫面下方有私人筆記欄，只有自己看得到，下一局會自動清除。</li>'+
   '<li><b>機器人難度：</b>簡單／中等／困難／專家四檔，預設中等，全房機器人共用同一難度。首頁快速單人測試區可先選，公開房間由房主在準備室調整（改設定會重置全員準備），對局中會顯示目前難度。簡單多半隨機擺放、常浪費高號果農；中等會看水果與任務需求；困難會預測對手搶奪並兼顧阻擋；專家會精算期望收益、兌換時機並優先阻擋領先者。斷線託管固定以中等代打。</li>'+
   '<li><b>本網頁實作說明：</b>水果片 35 個＝5 種各 7 個；任務卡 28 張以 2～3 個水果組合、1～3 分合理分布產生（1 分：同種 2 個或兩種各 1；2 分：同種 3 個或 2＋1；3 分：三種各 1）。水果袋耗盡時果園以現有水果進行、採不到的果農空手而回；任務卡牌庫耗盡時不再補卡，公開卡兌換完畢則直接結算。斷線玩家由機器人託管，用同一個名字重新加入可接回座位。</li>'+
   '</ul></details></div>';
@@ -1920,7 +2009,7 @@ function rulesHtml(){
 function renderHome(){
   var name = esc(client.myName || "");
   var homePc = Math.max(2, Math.min(6, client.homePlayerCount|0 || 4));
-  app.innerHTML =
+  app.innerHTML = topActionsHtml(null) +
   '<div class="banner"><div class="banner-text"><h1>小農巴菲特</h1>'+
   '<p>藏好果農數字、搶先採水果、兌換任務卡，有人達 8 分後於該回合結束結算。2～6 人多人連線，朋友不用帳號，輸入房間碼就能加入。</p></div>'+
   '<div class="fruits">'+FRUITS.map(function(f){return fruitIcon(f.id,40);}).join("")+'</div></div>'+
@@ -2440,6 +2529,7 @@ function renderGame(view){
     '</div>'+
     myPanelHtml(view)+
     '</div>'+
+    noteHtml()+
     '<div class="card"><h2>對局紀錄</h2><div class="log">'+
       view.log.map(function(l){return '<div>'+esc(l)+'</div>';}).join("")+
     '</div></div>'+
